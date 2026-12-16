@@ -1,7 +1,6 @@
 const path = require('path');
 const { execSync } = require('child_process');
 const webpack = require('webpack')
-const { CleanWebpackPlugin } = require('clean-webpack-plugin');
 const CopyPlugin = require('copy-webpack-plugin');
 
 function gitInfo() {
@@ -22,7 +21,6 @@ module.exports = {
         app: './src/app.js'
     },
     plugins: [
-        new CleanWebpackPlugin(),
         new CopyPlugin({
             patterns: [
                 { from: 'index.html' },
@@ -49,6 +47,7 @@ module.exports = {
         filename: 'mtbmaps.[name].min.js',
         path: path.resolve(__dirname, 'dist'),
         publicPath: "/",
+        clean: true,
     },
     module: {
         rules: [
