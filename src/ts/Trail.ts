@@ -246,7 +246,7 @@ export default class Trail {
                                     "<br>Høydeforskjell: <b>" + (Math.round(this.getHeightDiff() * 10) / 10) + "m" + "</b>" +
                                     "<br>Vanskelighetsgrad: <b>" + this.getLevelAsText() + "</b>" +
                                     "<br>Enveis: <b>" + (this.isBidirectional() ? "Nei" : "Ja") + "</b>" +
-                                    "<br>" + this.getInfoText() +
+                                    "<br>" + (this.getInfoText() ?? '') +
                                     "<br><b>Klikk på stien for mer informasjon</b>");
 //                                    "<br><span style=\"float:right;\"><a href=\"#\" onclick=\"openTrail(" + this.getId() + ");return false;\">Åpne</a></span><br>");
                             this.infoWindow.openOn(application.lMap);

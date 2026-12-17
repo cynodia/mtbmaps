@@ -276,8 +276,7 @@ describe('on the main map', () => {
             expect(popup.getContent()).toContain('Høydeforskjell: <b>4.3m</b>');
         });
 
-        // BUG: the description may be null, which is shown as the text "null". No trail with a title has null today.
-        it.fails('shows nothing for a missing description', () => {
+        it('shows nothing for a missing description', () => {
             render(loadedTrail({infoText: null}));
             hover();
             vi.runAllTimers();
