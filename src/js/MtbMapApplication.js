@@ -692,27 +692,37 @@ export default class MtbMapApplication {
     }
 
     addUIOverlays() {
-        // Create the DIV to hold the control and call the CenterControl()
-        // constructor passing in this DIV.
         if(!window.printRender) {
             L.Control.MtbMapsInfo = L.Control.extend({
                 onAdd: (map) => {
-                    const infoDiv1 = document.createElement('div');
-                    infoDiv1.style.background = "rgba(255,255,255,.8)";
-                    infoDiv1.style.padding = "6px";
-                    infoDiv1.style.border = "1px solid white";
-                    infoDiv1.style.fontSize = "16px";
-                    infoDiv1.style.borderRadius = "6px";
-                    infoDiv1.style.margin = "4px";
-                    infoDiv1.index = 1;
-                    infoDiv1.innerHTML = "<i style='font-weight:bold; color: gray;' class=\"fa fa-minus\"></i> Veg/sti" +
-                            "<br><i style='font-weight:bold; color: " + this.levelColors[1] + ";' class=\"fa fa-minus\"></i> Lett" +
-                            "<br><i style='font-weight:bold; color: " + this.levelColors[2] + ";' class=\"fa fa-minus\"></i> Middels" +
-                            "<br><i style='font-weight:bold; color: " + this.levelColors[3] + ";' class=\"fa fa-minus\"></i> Vanskelig" +
-                            "<hr><img style=\"width: 20px; height: 20px; padding: 0 2px;\" src=\"data/imgs/marker_start2.png\"/> Start(enveis)";
-                    infoDiv1.innerHTML += '<br><img width="24" height="24" src="data/imgs/marker_you.png"/> Deg';
+                    const legend = document.createElement('div');
+                    legend.className = 'map-legend card';
+                    const row = (swatch, label) => '<div class="map-legend__row">' + swatch + '<span>' + label + '</span></div>';
+                    const sw = (n) => '<i class="map-legend__swatch map-legend__swatch--' + n + '"></i>';
+                    legend.innerHTML =
+                        '<button type="button" class="map-legend__toggle" aria-label="Tegnforklaring" aria-expanded="true"><i class="fa fa-layer-group"></i></button>' +
+                        '<div class="map-legend__body">' +
+                        row(sw(0), 'Veg/sti') +
+                        row(sw(1), 'Lett') +
+                        row(sw(2), 'Middels') +
+                        row(sw(3), 'Vanskelig') +
+                        '<hr class="map-legend__sep">' +
+                        row('<img class="map-legend__marker" src="data/imgs/marker_start2.png" alt=""/>', 'Start(enveis)') +
+                        row('<img class="map-legend__marker" src="data/imgs/marker_you.png" alt=""/>', 'Deg') +
+                        '</div>';
 
-                    return infoDiv1;
+                    const toggle = legend.querySelector('.map-legend__toggle');
+                    const setCollapsed = (collapsed) => {
+                        legend.classList.toggle('is-collapsed', collapsed);
+                        toggle.setAttribute('aria-expanded', String(!collapsed));
+                    };
+                    setCollapsed(window.matchMedia('(max-width: 600px)').matches);
+                    toggle.addEventListener('click', () => {
+                        setCollapsed(!legend.classList.contains('is-collapsed'));
+                    });
+
+                    L.DomEvent.disableClickPropagation(legend);
+                    return legend;
                 },
                 onRemove: function (map) {
                     // Nothing to do here
@@ -726,53 +736,31 @@ export default class MtbMapApplication {
         L.Control.MtbMapsMenu = L.Control.extend({
             onAdd: (map) => {
                 const btnDiv = document.createElement('div');
-                btnDiv.style.margin = 0;
+                btnDiv.className = 'map-controls';
 
-                if(!mobile()) {
-                    const fullscreenButton = document.createElement('button');
-                    fullscreenButton.setAttribute("class", "topButton");
-                    fullscreenButton.index = 2;
-                    fullscreenButton.innerHTML = "<i style=\"cursor:pointer; font-size: 34px;\" class=\"fa fa-arrows-alt\"></i>";
-                    fullscreenButton.onclick = (e) => {
-                        this.requestFullscreen(document.body);
-                    };
-                    btnDiv.appendChild(fullscreenButton);
-                }
-
-                if(mobile()) {
-                    const locationButton = document.createElement('button');
-                    locationButton.setAttribute("class", "topButton");
-                    locationButton.index = 2;
-                    locationButton.innerHTML = "<i style=\"cursor:pointer; font-size: 34px;\" class=\"fa fa-crosshairs\"></i>";
-                    locationButton.onclick = (e) => {
-                        this.geoLocator.mapUserLocation();
+                const addButton = (label, icon, handler) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'icon-btn';
+                    btn.setAttribute('aria-label', label);
+                    btn.innerHTML = '<i class="fa ' + icon + '"></i>';
+                    btn.onclick = (e) => {
+                        handler();
                         L.DomEvent.stopPropagation(e);
                     };
+                    btnDiv.appendChild(btn);
+                };
 
-                    btnDiv.appendChild(locationButton);
+                if(!mobile()) {
+                    addButton('Fullskjerm', 'fa-arrows-alt', () => this.requestFullscreen(document.body));
                 }
+                if(mobile()) {
+                    addButton('Min posisjon', 'fa-crosshairs', () => this.geoLocator.mapUserLocation());
+                }
+                addButton('Stier', 'fa-directions', () => this.openTrailMenu());
+                addButton('Meny', 'fa-bars', () => this.openContextMenu());
 
-                const trailListButton = document.createElement('button');
-                trailListButton.setAttribute("class", "topButton");
-                trailListButton.index = 2;
-                trailListButton.innerHTML = "<i style=\"cursor:pointer; font-size: 34px;\" class=\"fa fa-directions\"></i>";
-                trailListButton.onclick = (e) => {
-                    this.openTrailMenu();
-                    L.DomEvent.stopPropagation(e);
-                };
-
-                btnDiv.appendChild(trailListButton);
-
-                const burgerButton = document.createElement('button');
-                burgerButton.setAttribute("class", "topButton");
-                burgerButton.innerHTML = "<i style=\"cursor:pointer; font-size: 34px;\" class=\"fa fa-bars\"></i>";
-                burgerButton.onclick = (e) => {
-                    this.openContextMenu();
-                    L.DomEvent.stopPropagation(e);
-                };
-
-                btnDiv.appendChild(burgerButton);
-
+                L.DomEvent.disableClickPropagation(btnDiv);
                 return btnDiv;
             },
             onRemove: function(map) {

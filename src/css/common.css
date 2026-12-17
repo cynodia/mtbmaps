@@ -207,31 +207,83 @@ a {
     background: rgba(255,255,255,.75);
 }
 
-.topButton {
-    background: rgba(255, 255, 255, .8);
-    padding: 12px;
-    margin-right: 10px;
-    margin-top: 4px;
-    font-size: 16px;
+.map-controls {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: var(--space-3) var(--space-3) 0 0;
+}
+
+.map-controls .icon-btn {
+    font-size: var(--font-l, 20px);
+}
+
+.map-legend {
+    margin: var(--space-3) 0 0 var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--font-s);
+    color: var(--color-text);
+}
+
+.map-legend__row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    line-height: 1.7;
+}
+
+.map-legend__swatch {
+    display: inline-block;
+    width: 18px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--color-text-muted);
+}
+
+.map-legend__swatch--0 { background: #888; }
+.map-legend__swatch--1 { background: var(--level-1); }
+.map-legend__swatch--2 { background: var(--level-2); }
+.map-legend__swatch--3 { background: var(--level-3); }
+
+.map-legend__marker {
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+}
+
+.map-legend__sep {
+    border: 0;
+    border-top: 1px solid var(--color-border, rgba(0, 0, 0, .12));
+    margin: var(--space-1) 0;
+}
+
+.map-legend__toggle {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--tap);
+    height: var(--tap);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-text);
+    font-size: var(--font-m);
     cursor: pointer;
-    width: 60px;
-    height: 60px;
-    border: 1px solid black;
-    border-radius: 30px;
+    transition: background var(--dur) var(--ease);
 }
 
 @media screen and (max-width:600px) {
-    .topButton {
-        background: rgba(255, 255, 255, .8);
-        padding: 12px;
-        margin-right: 10px;
-        margin-top: 4px;
-        font-size: 28px;
-        cursor: pointer;
-        width: 80px;
-        height: 80px;
-        border: 1px solid black;
-        border-radius: 40px;
+    .map-legend__toggle {
+        display: inline-flex;
+    }
+    .map-legend {
+        padding: 0;
+    }
+    .map-legend__body {
+        padding: 0 var(--space-3) var(--space-2);
+    }
+    .map-legend.is-collapsed .map-legend__body {
+        display: none;
     }
 }
 
