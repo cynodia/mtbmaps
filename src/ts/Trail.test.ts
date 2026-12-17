@@ -266,8 +266,7 @@ describe('on the main map', () => {
                 'Enveis: JaFin stiKlikk på stien for mer informasjon');
         });
 
-        // BUG: lengths and heights are rounded down after a multiplication, so 30 m is shown as 29.9 m and 4.3 m as 4.2 m.
-        it.fails('shows length and height difference without rounding errors', () => {
+        it('shows length and height difference without rounding errors', () => {
             const trail = newTrail();
             trail.parseGpx(gpx(northwards(58.5, 8.8, new Array(10).fill(3.4), [40, 44.3, 40, 40, 40, 40, 40, 40, 40, 40, 40])));
             render(trail);

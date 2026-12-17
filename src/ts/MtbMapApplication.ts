@@ -1208,8 +1208,8 @@ export default class MtbMapApplication {
                 .append($('<div class="stat-tile__value"/>').text(value))
                 .append($('<div class="stat-tile__label"/>').text(label));
         $("#trailfacts").empty().append(
-                tile(Math.floor(trail.getLength() * 10000) / 10 + "m", "Lengde"),
-                tile(Math.floor(trail.getHeightDiff() * 10) / 10 + "m", "Høydeforskjell"),
+                tile(Math.round(trail.getLength() * 10000) / 10 + "m", "Lengde"),
+                tile(Math.round(trail.getHeightDiff() * 10) / 10 + "m", "Høydeforskjell"),
                 tile(trail.isBidirectional() ? "Nei" : "Ja", "Enveis"));
 
         $("#trailcontent").scrollTop(0);

@@ -298,8 +298,7 @@ describe('the trail panel', () => {
         expect(facts).toEqual(['250mLengde', '12.5mHøydeforskjell', 'JaEnveis']);
     });
 
-    // BUG: lengths and heights are rounded down after a multiplication, so 30 m is shown as 29.9 m and 4.3 m as 4.2 m.
-    it.fails('shows length and height difference without rounding errors', async () => {
+    it('shows length and height difference without rounding errors', async () => {
         await start();
         app.openTrail(4);
         const facts = [...document.querySelectorAll('.stat-tile__value')].map((value) => value.textContent);
