@@ -222,6 +222,21 @@ export default class MtbMapApplication {
         $('#infopopup').removeClass('is-open');
     }
 
+    /** Fades out the startup loader from index.html, then hides it. Idempotent; a no-op if it is already gone. */
+    hideLoader() {
+        const el = document.getElementById('apploader');
+        if (!el || el.hidden || el.classList.contains('is-done')) {
+            return;
+        }
+        el.classList.add('is-done');
+        const fade = parseFloat(getComputedStyle(el).transitionDuration) || 0;
+        if (fade > 0) {
+            setTimeout(() => { el.hidden = true; }, fade * 1000);
+        } else {
+            el.hidden = true;
+        }
+    }
+
     openDialog($dialog) {
         if(this.openDialogEl) {
             this.closeDialog();
@@ -457,21 +472,26 @@ export default class MtbMapApplication {
     }
 
     setUpUI(trailToLoad) {
-        this.createContextMenu();
-        this.createTrailMenu();
-        this.populateTrailMenu();
-        this.addUIOverlays();
-        this.hideInfo();
-        if (trailToLoad) {
-            this.onMapElemClicked(trailToLoad);
-        }
+        try {
+            this.createContextMenu();
+            this.createTrailMenu();
+            this.populateTrailMenu();
+            this.addUIOverlays();
+            this.hideInfo();
+            if (trailToLoad) {
+                this.onMapElemClicked(trailToLoad);
+            }
 
-        if (mobile()) {
-            this.showInfo("Klikk på stiene for mer informasjon", 5);
-        }
-        this.configureRouteEvents();
+            if (mobile()) {
+                this.showInfo("Klikk på stiene for mer informasjon", 5);
+            }
+            this.configureRouteEvents();
 
-        this.lMap.fitBounds(this.configName ? this.mainBounds[this.configName] : this.areaBounds);
+            this.lMap.fitBounds(this.configName ? this.mainBounds[this.configName] : this.areaBounds);
+        } finally {
+            // Runs from a promise callback, where a throw would not reach the window error fallback.
+            this.hideLoader();
+        }
     }
 
     updateRouteStep() {

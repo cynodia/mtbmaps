@@ -10,15 +10,137 @@
     <!-- Global site tag (gtag.js) - Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=UA-135266495-1"></script>
 
-<script src="lib/vis.min.js"></script>
+    <script defer src="lib/vis.min.js"></script>
     <link href="lib/vis.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css?family=Ubuntu:400,500,700" rel="stylesheet">
     <!-- The line below is only needed for old environments like Internet Explorer and Android 4.x -->
     <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.7.2/css/all.css" integrity="sha384-fnmOCqbTlWIlj8LyTjo7mOUStjsKC4pOpQbqyi7RrhN7udi9RwhKkMHpvLbHG9Sr" crossorigin="anonymous">
-    <script src="mtbmaps.app.min.js"></script>
+    <script defer src="mtbmaps.app.min.js"></script>
+    <style>
+        /* Startup loader: inline so it paints without waiting for the app bundle or common.css. */
+        .app-loader {
+            position: fixed;
+            inset: 0;
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            padding: 24px;
+            box-sizing: border-box;
+            background: #fff;
+            color: #1a1f1c;
+            font-family: 'Ubuntu', system-ui, sans-serif;
+            text-align: center;
+        }
+        .app-loader[hidden] {
+            display: none;
+        }
+        .app-loader.is-done {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .app-loader__skyline {
+            display: block;
+            width: min(80vw, 520px);
+            height: auto;
+            overflow: visible;
+        }
+        .app-loader__text {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 500;
+            letter-spacing: 0.01em;
+        }
+        @media (max-width: 600px) {
+            .app-loader__windows {
+                display: none;
+            }
+            .app-loader__text {
+                font-size: 16px;
+            }
+        }
+        @media (prefers-reduced-motion: no-preference) {
+            .app-loader {
+                transition: opacity 300ms ease;
+            }
+            .app-loader__skyline path {
+                stroke-dasharray: 1 1;
+                stroke-dashoffset: 1;
+                animation: app-loader-draw 1.5s ease-in-out forwards;
+            }
+            .app-loader__skyline .app-loader__hill {
+                animation-delay: 0.5s;
+            }
+            .app-loader__skyline .app-loader__water {
+                animation-delay: 0.3s;
+            }
+            .app-loader__skyline .app-loader__detail {
+                animation-delay: 0.8s;
+            }
+            .app-loader__skyline .app-loader__windows {
+                animation-delay: 1s;
+            }
+            .app-loader__dots {
+                animation: app-loader-pulse 1.4s ease-in-out 2.5s infinite;
+            }
+        }
+        @keyframes app-loader-draw {
+            to {
+                stroke-dashoffset: 0;
+            }
+        }
+        @keyframes app-loader-pulse {
+            50% {
+                opacity: 0.25;
+            }
+        }
+    </style>
 
 </head>
 <body>
+<div id="apploader" class="app-loader" role="status" aria-live="polite">
+    <svg class="app-loader__skyline" viewBox="0 0 600 220" fill="none" stroke="#000" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path class="app-loader__sky" pathLength="1" d="M14 188L40 188L40 150L57 124L74 150L74 147L79 129L106 129L106 121L111 121L111 129L119 129L124 147L124 133L141 106L155 128.2L155 112L158 109.1L182 86L186 86L186 80L192 80L192 86L228 86L228 80L234 80L234 86L238 86L262 109.1L265 112L265 131.1L279 108L296 136L296 150L301 133L343 133L348 150L348 138L366 112L384 138L384 150L389 134L392 134L392 128L397 128L397 134L402.5 134L402.5 80L404 70.7L404.8 66L406.5 76.9L406.7 78L407 74.6L413 10L413 0L413 10L419 74.6L419.3 78L419.5 76.9L421.3 66L422 70.7L423.5 80L423.5 108L470 108L480 120L480 138L481 138L486 154L486 136L504 110L522 136L522 148L527 131L552 131L552 124L557 124L557 131L561 131L566 148L566 188L586 188"/>
+        <path class="app-loader__hill" pathLength="1" stroke-width="1.5" d="M288 119.9L303 118.4L324 116.7L349 115.2L362 114.7M370 114.4L389 114.1L402 114M481 123.4L491 125.3"/>
+        <path class="app-loader__water" pathLength="1" stroke-width="1.75" d="M8 196H592M60 204h46M150 204h70M300 204h40M396 204h28M470 204h56M100 212h30M404 211h12M250 212h50M520 212h34M5 189H35Q32 196 26 196H14Q8 196 5 189M17 189V139L34 189M567 189H597Q570 196 576 196H588Q594 196 597 189M585 189V147L568 189"/>
+        <path class="app-loader__detail" pathLength="1" stroke-width="1.75" d="M402.5 134L435 134L440 150L440.25 153.2L445 138L480 138M409 4H417M407 102V91Q409 87 411 91V102M415 102V91Q417 87 419 91V102M404 84H422M411 124V112Q413 108 415 112V124M446 132V116Q448 112 450 116V132M460 132V116Q462 112 464 116V132M422 116H474M40 150H74M74 147V188M74 147H124M92 145V136L96 132L100 136V145M124 133V188M124 133H158M262 136V188M262 136H296M296 150V188M296 150H348M318 148V140L322 136L326 140V148M348 138V188M348 138H384M384 150V188M384 150H440M440 154V188M440 154H486M486 136V188M486 136H522M522 148V188M522 148H566M158 112V188M262 112V188M155 112H265M205 188V176Q210 171 215 176V188M40 188H566"/>
+        <path class="app-loader__windows" pathLength="1" stroke-width="1.1" d="M47 156.5h3v7h-3zM64 156.5h3v7h-3zM47 175.5h3v7h-3zM64 175.5h3v7h-3zM80.8 153.5h3v7h-3zM97.5 153.5h3v7h-3zM114.2 153.5h3v7h-3zM80.8 172.5h3v7h-3zM97.5 172.5h3v7h-3zM114.2 172.5h3v7h-3zM131 139.5h3v7h-3zM148 139.5h3v7h-3zM131 158.5h3v7h-3zM148 158.5h3v7h-3zM139.5 120.5h3v7h-3zM269 142.5h3v7h-3zM286 142.5h3v7h-3zM269 161.5h3v7h-3zM286 161.5h3v7h-3zM303.2 156.5h3v7h-3zM320.5 156.5h3v7h-3zM337.8 156.5h3v7h-3zM303.2 175.5h3v7h-3zM320.5 175.5h3v7h-3zM337.8 175.5h3v7h-3zM355.5 144.5h3v7h-3zM373.5 144.5h3v7h-3zM355.5 163.5h3v7h-3zM373.5 163.5h3v7h-3zM364.5 125.5h3v7h-3zM391.8 156.5h3v7h-3zM410.5 156.5h3v7h-3zM429.2 156.5h3v7h-3zM391.8 175.5h3v7h-3zM410.5 175.5h3v7h-3zM429.2 175.5h3v7h-3zM450 160.5h3v7h-3zM473 160.5h3v7h-3zM493.5 142.5h3v7h-3zM511.5 142.5h3v7h-3zM493.5 161.5h3v7h-3zM511.5 161.5h3v7h-3zM502.5 123.5h3v7h-3zM531.5 154.5h3v7h-3zM553.5 154.5h3v7h-3zM531.5 173.5h3v7h-3zM553.5 173.5h3v7h-3zM163.9 118.5h3v7h-3zM178.8 118.5h3v7h-3zM193.6 118.5h3v7h-3zM208.5 118.5h3v7h-3zM223.4 118.5h3v7h-3zM238.2 118.5h3v7h-3zM253.1 118.5h3v7h-3zM163.9 137.5h3v7h-3zM178.8 137.5h3v7h-3zM193.6 137.5h3v7h-3zM208.5 137.5h3v7h-3zM223.4 137.5h3v7h-3zM238.2 137.5h3v7h-3zM253.1 137.5h3v7h-3zM163.9 156.5h3v7h-3zM178.8 156.5h3v7h-3zM193.6 156.5h3v7h-3zM208.5 156.5h3v7h-3zM223.4 156.5h3v7h-3zM238.2 156.5h3v7h-3zM253.1 156.5h3v7h-3zM163.9 175.5h3v7h-3zM178.8 175.5h3v7h-3zM193.6 175.5h3v7h-3zM223.4 175.5h3v7h-3zM238.2 175.5h3v7h-3zM253.1 175.5h3v7h-3z"/>
+    </svg>
+    <p class="app-loader__text">Arendal MTB maps loading<span class="app-loader__dots">...</span></p>
+</div>
+<script>
+    /* Loader guard: no loader in print render; never leave it up if the app fails to start. */
+    (function () {
+        var loader = document.getElementById('apploader');
+        if (!loader) {
+            return;
+        }
+        if (new URLSearchParams(location.search).get('printRender') === 'true') {
+            loader.parentNode.removeChild(loader);
+            return;
+        }
+        var timer = null;
+        function fallback() {
+            clearTimeout(timer);
+            window.removeEventListener('error', fallback);
+            var el = document.getElementById('apploader');
+            if (!el || el.hidden || el.classList.contains('is-done')) {
+                return;
+            }
+            el.classList.add('is-done');
+            var fade = parseFloat(getComputedStyle(el).transitionDuration) || 0;
+            if (fade > 0) {
+                setTimeout(function () { el.hidden = true; }, fade * 1000);
+            } else {
+                el.hidden = true;
+            }
+        }
+        timer = setTimeout(fallback, 15000);
+        window.addEventListener('error', fallback);
+    })();
+</script>
 <div id="outer">
     <div style="height: 100%; width: 100%;" id="lmap"></div>
 </div>
