@@ -225,12 +225,16 @@ describe('starting', () => {
         expect(toast()).toBe('Klikk på stiene for mer informasjon');
     });
 
-    // BUG, not fixed: the map bounds of an area come from its markers and loaded trails. An area without
-    // markers (hisoy, brastad) whose GPX files all fail has none, and Leaflet throws "Bounds are not valid."
-    // What to show instead (the centre of the area at some zoom level, or all areas) is left for a decision.
-    it.fails('can select an area whose trails could not be loaded', async () => {
+    it('shows the centre of an area whose trails could not be loaded', async () => {
+        await start('ode');
+        expect(centre().distanceTo([58.45, 8.75])).toBeLessThan(50);
+        expect(app.lMap.getZoom()).toBeGreaterThan(12);
+
+        loadPage();
         await start(null);
-        expect(() => app.setConfiguration('ode')).not.toThrow();
+        app.setConfiguration('ode');
+        expect(centre().distanceTo([58.45, 8.75])).toBeLessThan(50);
+        expect(document.title).toBe('Øde-kart');
     });
 });
 
@@ -740,10 +744,8 @@ describe('the trail menu', () => {
     });
 
     it('opens a trail that did not load, without moving the map', async () => {
-        await start(null);
+        await start('ode');
         const before = centre();
-        vi.spyOn(app, 'resetMainMap').mockImplementation(() => {}); // see "can select an area whose trails ..."
-        app.setConfiguration('ode');
         row(TRAIL_MENU, 'Borte').click();
         expect($id('trailinfoheader').textContent).toBe('Borte');
         expect(centre()).toEqual(before);

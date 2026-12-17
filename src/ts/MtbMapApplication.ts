@@ -537,7 +537,7 @@ export default class MtbMapApplication {
             }
             this.configureRouteEvents();
 
-            this.lMap.fitBounds(this.configName ? this.mainBounds[this.configName] : this.areaBounds);
+            this.lMap.fitBounds(this.homeBounds());
         } finally {
             // Runs from a promise callback, where a throw would not reach the window error fallback.
             this.hideLoader();
@@ -618,8 +618,17 @@ export default class MtbMapApplication {
         }
     }
 
+    /** The area, or all areas. An area without markers has no bounds when none of its trails loaded: then 2 km around its centre. */
+    private homeBounds(): L.LatLngBounds {
+        const bounds = this.configName ? this.mainBounds[this.configName] : this.areaBounds;
+        if(!bounds.isValid() && this.config) {
+            return L.latLng(this.config.main.center).toBounds(2000);
+        }
+        return bounds;
+    }
+
     resetMainMap(): void {
-        this.lMap.flyToBounds(this.configName ? this.mainBounds[this.configName] : this.areaBounds);
+        this.lMap.flyToBounds(this.homeBounds());
     }
 
     openContextMenu(): void {
