@@ -658,7 +658,7 @@ export default class MtbMapApplication {
             });
         });
         body.append(this.ctxInfo);
-        this.ctxInfo.prop('hidden', true);
+        this.ctxInfo.prop('hidden', !this.config);
 
         const ctxReset = this.menuRow('fa-home', 'Tilbakestill');
         ctxReset.on('click', () => {
