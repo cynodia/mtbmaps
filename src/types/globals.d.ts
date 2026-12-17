@@ -1,4 +1,4 @@
-import type MtbMapApplication from '../js/MtbMapApplication';
+import type MtbMapApplication from '../ts/MtbMapApplication';
 
 declare global {
     /** Set by src/app before the map is initialised; also readable as window.application. */

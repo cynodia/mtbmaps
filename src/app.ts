@@ -1,7 +1,7 @@
 import "./css/common.css";
-import MtbMapApplication from "./js/MtbMapApplication";
+import MtbMapApplication from "./ts/MtbMapApplication";
 import 'leaflet/dist/leaflet.css';
-import mmConfigurations from './js/Config';
+import mmConfigurations from './ts/Config';
 
 window.dataLayer = window.dataLayer || [];
 function gtag(...args: unknown[]): void;

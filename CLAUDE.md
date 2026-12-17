@@ -20,7 +20,7 @@ All source in `src/` is TypeScript with `strict` on (`tsconfig.json`), compiled 
 
 - TypeScript is held at 6.x: `ts-loader` uses the JavaScript compiler API, which TypeScript 7 does not export.
 - Do not use `any` or `@ts-ignore`. When a library has no types, or incomplete ones, declare the part that is used in `src/types/`: `globals.d.ts` (`vis`, `application`, `printRender`, `dataLayer`, the `DefinePlugin` constants), `leaflet.d.ts` (additions to `@types/leaflet`), `leaflet-image.d.ts`, `css.d.ts`.
-- `src/js/types.ts` holds the configuration types (`AreaConfig`, `TrailConfig`, `RouteConfig`, `MarkerConfig`, `TrailLevel`, ...).
+- `src/ts/types.ts` holds the configuration types (`AreaConfig`, `TrailConfig`, `RouteConfig`, `MarkerConfig`, `TrailLevel`, ...).
 - `@types/jquery` marks `.click(handler)` and `.load()` as deprecated. They work; new code should use `.on('click', ...)`.
 
 ### Checks
@@ -33,7 +33,7 @@ This is a **fully static** MTB trail mapping web app — no server-side logic. T
 
 ### Data flow
 
-All trail/route/area configuration lives in **`src/js/Config.ts`** (a large ~2300-line file). It exports a `Record<string, AreaConfig>` keyed by area name (e.g. `tungvekter`, `asbie`, `myra`). Each area entry contains:
+All trail/route/area configuration lives in **`src/ts/Config.ts`** (a large ~2300-line file). It exports a `Record<string, AreaConfig>` keyed by area name (e.g. `tungvekter`, `asbie`, `myra`). Each area entry contains:
 - `main` — title, center coords, info text
 - `trails[]` — array of trail configs (title, GPX URL, level 1/2/3, bidirectional, images, infoText, findStartText)
 - `routes[]` — suggested tour routes with segments
@@ -47,7 +47,7 @@ All trail/route/area configuration lives in **`src/js/Config.ts`** (a large ~230
 - **`Trail`** — loads a GPX file via jQuery AJAX, parses it, renders to the main map and/or trail panel mini-map. One instance per trail config entry.
 - **`Route`** — same GPX loading as Trail, but represents a multi-segment suggested tour with step-by-step navigation.
 - **`GeoLocator`** — live location tracking state machine. `state` is `'off' | 'following' | 'tracking'`. `toggle()` (the location button): `off` → `following` (marker updates and the map follows); a user drag of the map moves `following` → `tracking` (marker updates, map stays put); `toggle()` in `tracking` → `following` again; `toggle()` in `following` → `off`. Uses `watchPosition` with high accuracy, paused while the page is hidden, and calls back into `MtbMapApplication` to highlight the nearest trail. The location button is shown on phones and tablets.
-- **`BottomSheet`** (`src/js/BottomSheet.ts`) — pointer-event drag helper for the phone trail panel. Manages one element and a handle with snap points (fractions of viewport height, `[0.6, 1]`), writes the height to `--sheet-height`, adds `is-dragging` during a drag and closes the sheet when dragged far below the lowest snap.
+- **`BottomSheet`** (`src/ts/BottomSheet.ts`) — pointer-event drag helper for the phone trail panel. Manages one element and a handle with snap points (fractions of viewport height, `[0.6, 1]`), writes the height to `--sheet-height`, adds `is-dragging` during a drag and closes the sheet when dragged far below the lowest snap.
 
 ### Two-map layout
 
