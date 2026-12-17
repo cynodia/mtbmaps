@@ -847,15 +847,19 @@ export default class MtbMapApplication {
                     const route = this.config.routes[i];
                     const entry = this.levelRow(route.level, route.title);
                     entry.on('click', () => {
-                        this.currRoute = new Route(route);
+                        const currRoute = new Route(route);
+                        this.currRoute = currRoute;
                         this.currRouteSegment = -1;
                         this.closeTrailMenu();
                         this.hideInfo();
-                        this.currRoute.loadTrail().then(() => {
-                            this.currRoute!.renderToMap(this.trackLayer, this.markerLayer);
-                            this.lMap.flyToBounds(this.currRoute!.getBounds());
+                        currRoute.loadTrail().then(() => {
+                            if(this.currRoute !== currRoute) {
+                                return; // closed, or replaced by another route, while loading
+                            }
+                            currRoute.renderToMap(this.trackLayer, this.markerLayer);
+                            this.lMap.flyToBounds(currRoute.getBounds());
                         });
-                        $('#routeinfo').html(this.currRoute.getDescription() + this.routeHelpText);
+                        $('#routeinfo').html(currRoute.getDescription() + this.routeHelpText);
                         this.updateRouteStep();
                         $(document.body).addClass('has-route-card');
                         $('#routewindow').addClass('is-open');

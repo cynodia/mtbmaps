@@ -156,13 +156,13 @@ export default class Route {
         if(this.startMarker) {
             this.startMarker.removeFrom(markerLayer ? markerLayer : layer);
         }
-        this.mapPath!.removeFrom(layer);
+        this.mapPath?.removeFrom(layer);
     }
 
     displayToolTip(): void {
-        if(this.config.title != null) {
-            this.mapPath!.unbindTooltip();
-            this.mapPath!.bindTooltip(this.config.title,
+        if(this.config.title != null && this.mapPath) {
+            this.mapPath.unbindTooltip();
+            this.mapPath.bindTooltip(this.config.title,
                     {
                         permanent: true,
                         direction: 'auto',
@@ -174,8 +174,8 @@ export default class Route {
     }
 
     removeToolTip(): void {
-        if(this.config.title != null) {
-            this.mapPath!.unbindTooltip();
+        if(this.config.title != null && this.mapPath) {
+            this.mapPath.unbindTooltip();
         }
     }
 
