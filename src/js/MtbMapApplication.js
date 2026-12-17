@@ -422,7 +422,7 @@ export default class MtbMapApplication {
                                     direction: 'auto'
                                 }
                         );
-                        this.mainBounds[config].extend(cfg.markers[key].position.lat, cfg.markers[key].position.lng);
+                        this.mainBounds[config].extend(cfg.markers[key].position);
                     }
                 }
 
