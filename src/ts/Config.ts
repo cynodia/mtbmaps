@@ -254,7 +254,7 @@ const mmConfigurations: Record<string, AreaConfig> = {
                 level: 2,
                 bidirectional: false,
                 findStartText: "Stien starter rett ut fra parkeringa på Dråbelia, opp ved infoskiltet.",
-                infoText: "En naturlig start på turen. Her er det rett på sak med et klatreparti opp mot første lille topp. Så bærer det utfor med mulighet for god fart! Stien går i parallell med den originale Kjerringene jerrevegen, og flere steder går den også via kjerrevegen.",
+                infoText: "En naturlig start på turen. Her er det rett på sak med et klatreparti opp mot første lille topp. Så bærer det utfor med mulighet for god fart! Stien går i parallell med den originale Kjerringene kjerrevegen, og flere steder går den også via kjerrevegen.",
                 images: {
                     trailStart: 'tungvekter/trails/1.jpg'
                 }
