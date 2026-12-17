@@ -1065,12 +1065,12 @@ const mmConfigurations: Record<string, AreaConfig> = {
                     },
                     {
                         text: 'Ta til høyre ut på grusvegen og følg denne opp til høyden ved Politistasjonen. Her tar du inn på [Politistien] og kjører denne til Krysset.',
-                        start: 169,
+                        start: 168,
                         stop: 198
                     },
                     {
                         text: 'Følg [Krysset til Doppedalen] til du er tilbake på grusvegen ved Doppedalen. Det er et par utfordringer på denne stien. Følg så grusvegen til [Opp Vedlaget].',
-                        start: 197,
+                        start: 198,
                         stop: 223
                     },
                     {

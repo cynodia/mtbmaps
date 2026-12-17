@@ -110,24 +110,11 @@ describe.each(routes)('$name', ({area, route}) => {
         }
     });
 
+    it('has segments that start where the one before them stops', () => {
+        expect(route.segments.slice(1).map((s) => s.start)).toEqual(route.segments.slice(0, -1).map((s) => s.stop));
+    });
+
     it('links only to trails in its own area', () => {
         expect([route.description, ...route.segments.map((s) => s.text)].flatMap((text) => deadLinks(area, text))).toEqual([]);
-    });
-});
-
-describe('route segments', () => {
-    /** Places where a segment does not start where the one before it stops. */
-    const breaks = routes.flatMap(({area, route}) => route.segments.slice(1).flatMap((segment, i) =>
-        segment.start === route.segments[i].stop ? [] : [`${area}/${route.title}: ${route.segments[i].stop}, ${segment.start}`]));
-    const KNOWN = ['asbie/Snill tur fra Stoa: 168, 169', 'asbie/Snill tur fra Stoa: 198, 197'];
-
-    it('start where the segment before them stops', () => {
-        expect(breaks.filter((b) => !KNOWN.includes(b))).toEqual([]);
-    });
-
-    // DATA PROBLEM, not fixed: segment 4 stops at 168 and segment 5 starts at 169; segment 5 stops at 198 and
-    // segment 6 starts at 197. All other segments of all tours start where the one before them stops.
-    it.fails.each(KNOWN)('%s', (known) => {
-        expect(breaks).not.toContain(known);
     });
 });
