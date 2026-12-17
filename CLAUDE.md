@@ -7,7 +7,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 npm run build-dev      # Development build with source maps
 npm run build-prod     # Production build (minified)
-npm run typecheck      # tsc --noEmit (the builds also fail on type errors)
+npm run typecheck      # tsc --noEmit, tests included (the builds also fail on type errors)
+npm test               # Unit tests (Vitest, jsdom; no browser or network needed)
+npm run test:coverage  # The same, with coverage per file
 npm run serve-dev      # Dev server at http://localhost:8080 with hot reload
 npm run deploy-prod    # Production build + deploy via stage_and_deploy.sh
 ```
@@ -16,7 +18,7 @@ The current Webpack 5 toolchain works on the project's supported Node versions w
 
 ### TypeScript
 
-All source in `src/` is TypeScript with `strict` on (`tsconfig.json`), compiled by `ts-loader` inside the Webpack build; the entry is `src/app.ts`. The Webpack config files and the scripts stay plain JavaScript and shell.
+All source in `src/` is TypeScript with `strict` on (`tsconfig.json`), compiled by `ts-loader` inside the Webpack build; the entry is `src/app.ts`. The build uses `tsconfig.build.json`, which leaves out the tests. The Webpack config files and the scripts stay plain JavaScript and shell.
 
 - TypeScript is held at 6.x: `ts-loader` uses the JavaScript compiler API, which TypeScript 7 does not export.
 - Do not use `any` or `@ts-ignore`. When a library has no types, or incomplete ones, declare the part that is used in `src/types/`: `globals.d.ts` (`vis`, `application`, `printRender`, `dataLayer`, the `DefinePlugin` constants), `leaflet.d.ts` (additions to `@types/leaflet`), `leaflet-image.d.ts`, `css.d.ts`.
@@ -25,7 +27,18 @@ All source in `src/` is TypeScript with `strict` on (`tsconfig.json`), compiled 
 
 ### Checks
 
-There are no unit tests or linting. `bash scripts/ui-check.sh` is the regression check: it runs the production build, serves `dist/` on 127.0.0.1:18100 and takes six headless-Chrome screenshots (desktop 1400x900 and phone 390x844; area, trail panel, `printRender`) into `.cache/ui-check/`. It exits non-zero if the build fails or a page logs a console error. Needs Chrome (`CHROME=...` overrides the binary); look at the screenshots after UI changes.
+There is no linting. There are two checks, and the deploy workflow runs the first one before the build:
+
+**Unit tests** — `npm test`. One file: `npx vitest run src/ts/Trail.test.ts`; one test: add `-t "part of its name"`; `npx vitest` watches.
+
+- Tests are next to the code as `*.test.ts`; `src/test/` holds the setup (`$`/`jQuery` as globals) and the helpers: `gpx.ts` (make GPX tracks, answer `$.ajax`), `FakeMap.ts`, `page.ts` (the markup of `index.html`).
+- `MtbMapApplication.test.ts` runs the real class and Leaflet on the real markup, with a small mocked `Config`; tiles, canvas and `vis` are stubs.
+- `Config.test.ts` checks the real trail data: files exist, levels, links between trails, tour segments. Run it after adding a trail or an area.
+- A test fails on an unexpected `console.error` or `console.warn`; a test that expects one replaces the implementation with `vi.spyOn`.
+- `it.fails` marks a known bug or data problem, explained in a comment. Vitest reports it when it starts to pass: then change it to `it`.
+- Do not add `node` to `types` in `tsconfig.json`: it changes the type of `setTimeout` for the application code. `src/test/node.d.ts` declares the few Node functions the tests use.
+
+**Screenshots** — `bash scripts/ui-check.sh`, for what needs a real browser (layout, tiles, charts, the loading screen). It runs the production build, serves `dist/` on 127.0.0.1:18100 and takes six headless-Chrome screenshots (desktop 1400x900 and phone 390x844; area, trail panel, `printRender`) into `.cache/ui-check/`. It exits non-zero if the build fails or a page logs a console error. Needs Chrome (`CHROME=...` overrides the binary); look at the screenshots after UI changes.
 
 ## Architecture
 
@@ -52,7 +65,7 @@ All trail/route/area configuration lives in **`src/ts/Config.ts`** (a large ~230
 ### Two-map layout
 
 There are two Leaflet map instances:
-- **`lMap`** (`#lmap`) — the main interactive map. Tile layers (topo/satellite/heatmap) and trail polylines live here. Layer visibility is zoom-dependent: title markers shown below zoom 13, track polylines from zoom 13+, start markers from zoom 15+.
+- **`lMap`** (`#lmap`) — the main interactive map. Tile layers (topo/satellite/heatmap) and trail polylines live here. Layer visibility is zoom-dependent: title markers shown up to zoom 13, track polylines from zoom 14, trail names from zoom 15, start markers from zoom 16.
 - **`trailMap`** (`#trailmap`) — the small map inside the trail panel. Shows only the selected trail's polyline. It is re-measured and refitted by `refreshTrailPanelLayout()` (`invalidateSize`) after the panel opens or the sheet snaps, because it is sized while hidden or animating.
 
 ### UI components
