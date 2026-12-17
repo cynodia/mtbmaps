@@ -110,14 +110,69 @@ export default class MtbMapApplication {
         return this.trailMap;
     }
 
-    closeTrailInfo(instant) {
+    closeTrailInfo() {
         if(this.currDetailTrail) {
             this.currDetailTrail.removeFromTrackInfo(this.trailMap);
-            //this.currDetailTrail.renderTo(this.trackLayer, this.markerLayer, this.onMapElemClicked.bind(this));
             this.currDetailTrail = null;
         }
-        $("#trailwindow").fadeOut(500);
+        $("#trailwindow").removeClass('is-open');
+        $(document.body).removeClass('has-trail-panel');
         window.location.hash = "";
+    }
+
+    /**
+     * Slides the trail panel in. The mini-map and chart are laid out once the slide has finished
+     * (or immediately when the panel is already open or motion is reduced).
+     */
+    openTrailPanel() {
+        const panel = $("#trailwindow");
+        $(document.body).addClass('has-trail-panel');
+        if(panel.hasClass('is-open')) {
+            this.refreshTrailPanelLayout();
+            return;
+        }
+        panel.addClass('is-open');
+
+        const first = (getComputedStyle(panel[0]).transitionDuration || '0s').split(',')[0].trim();
+        const duration = first.endsWith('ms') ? parseFloat(first) : parseFloat(first) * 1000;
+        if(!(duration > 0)) {
+            this.refreshTrailPanelLayout();
+            return;
+        }
+
+        let done = false;
+        const finish = () => {
+            if(done) {
+                return;
+            }
+            done = true;
+            panel.off('transitionend.trailpanel');
+            clearTimeout(timer);
+            this.refreshTrailPanelLayout();
+        };
+        const timer = setTimeout(finish, duration + 150);
+        panel.on('transitionend.trailpanel', (ev) => {
+            if(ev.target === panel[0] && ev.originalEvent.propertyName === 'transform') {
+                finish();
+            }
+        });
+    }
+
+    /** Re-measures the mini-map, refits it to the current trail and redraws the chart. Safe to call at any time. */
+    refreshTrailPanelLayout() {
+        const trail = this.currDetailTrail;
+        if(!trail || !this.trailMap) {
+            return;
+        }
+        this.trailMap.invalidateSize();
+        trail.renderToTrackInfo(this.trailMap);
+        this.trailMap.fitBounds(trail.getBounds());
+        $("#trailchart").empty();
+        if(this.show3d) {
+            this.generateGraph3d(trail);
+        } else {
+            this.generateGraph2d(trail);
+        }
     }
 
     hideInfo() {
@@ -959,42 +1014,47 @@ export default class MtbMapApplication {
     }
 
     onMapElemClicked(trail) {
+        if(this.currDetailTrail) {
+            this.currDetailTrail.removeFromTrackInfo(this.trailMap);
+        }
         this.currDetailTrail = trail;
 
         window.location.hash = trail.getId();
-        //$("html, body").animate({ scrollTop: 0 }, "slow");
 
         $("#trailinfoheader").html(trail.getTitle());
+        const level = trail.getLevel();
+        $("#traillevel").empty()
+                .append($('<span class="pill pill--dot"/>').addClass(level > 0 ? 'pill--level-' + level : ''))
+                .append(document.createTextNode(trail.getLevelAsText()));
         $("#trailchart").empty();
 
-        //const coords = trail.getCoords();
-        //this.trailMap.setCenter(new google.maps.LatLng(coords[0].lat, coords[0].lng));
-
-        //let info = "<img width=\"100%\" align=\"center\" src=\"data/pics/" + trailData[key].images.trailStart + "\"/><br>";
         const entranceImg = trail.getStartImage();
+        const photo = $('.trail-panel__photo');
         if(entranceImg) {
-            $('#entranceimg').show();
-            $('#entranceimg').attr("src", trail.getStartImage());
+            $('#entranceimg').attr("src", entranceImg);
+            photo.prop('hidden', false);
         } else {
-            $('#entranceimg').hide();
+            $('#entranceimg').removeAttr("src");
+            photo.prop('hidden', true);
         }
-        $('#trailentrance').html(trail.getFindStartText());
-        $("#trailinfotext").html(trail.getInfoText());
-        $("#trailfacts").html("<p style=\"margin: 0; text-align:left;\">Lengde: " + Math.floor(trail.getLength() * 10000) / 10 + "m" +
-                "<span style=\"float:right;\">" + (mobile() ? "Høydefor." : "Høydeforskjell") + ": " + Math.floor(trail.getHeightDiff() * 10) / 10 + "m</span></p>" +
-                "<p style=\"margin: 0; text-align:left;\">Vanskelighetsgrad: " + trail.getLevelAsText() +
-                "<span style=\"float:right;\">Enveis: " + (trail.isBidirectional() ? "Nei" : "Ja") + "</span></p>");
-        $("#trailwindow").fadeIn(500, () => {
-            //trail.removeFrom(this.trackLayer, this.markerLayer);
-            trail.renderToTrackInfo(this.trailMap);
-            this.trailMap.fitBounds(trail.getBounds());
-            /* graph container must be visible */
-            if(this.show3d) {
-                this.generateGraph3d(trail);
-            } else {
-                this.generateGraph2d(trail);
-            }
-        });
-        // Instantiate our graph object.
+        $('#entranceimg').off('error').on('error', () => photo.prop('hidden', true));
+
+        const entrance = trail.getFindStartText();
+        const infoText = trail.getInfoText();
+        $('#trailentrance').html(entrance);
+        $("#trailinfotext").html(infoText);
+        $('#trailentrance').closest('.trail-panel__section').prop('hidden', !entrance);
+        $('#trailinfotext').closest('.trail-panel__section').prop('hidden', !infoText);
+
+        const tile = (value, label) => $('<div class="stat-tile"/>')
+                .append($('<div class="stat-tile__value"/>').text(value))
+                .append($('<div class="stat-tile__label"/>').text(label));
+        $("#trailfacts").empty().append(
+                tile(Math.floor(trail.getLength() * 10000) / 10 + "m", "Lengde"),
+                tile(Math.floor(trail.getHeightDiff() * 10) / 10 + "m", "Høydeforskjell"),
+                tile(trail.isBidirectional() ? "Nei" : "Ja", "Enveis"));
+
+        $("#trailcontent").scrollTop(0);
+        this.openTrailPanel();
     }
 }

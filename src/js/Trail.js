@@ -261,7 +261,9 @@ export default class Trail {
     }
 
     removeFromTrackInfo(layer) {
-        this.infoPath.removeFrom(layer);
+        if(this.infoPath) {
+            this.infoPath.removeFrom(layer);
+        }
     }
 
 }

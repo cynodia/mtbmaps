@@ -42,15 +42,16 @@
         </div>
     </div>
 </div>
-<div class="shadowed windowed hasInnerScroller" id="trailwindow" style="z-index: 10; display: none;">
-    <div class="windowheader">
-        <span id="trailinfoheader"></span><button id="closetrailinfo" style="font-size: 30px; border: none; background: transparent; float: right;"><i class="fa fa-times-circle"></i></button>
-    </div>
-    <div class="scrollerWrapper">
-        <div id="trailcontent" class="scrollingContent">
+<aside class="trail-panel" id="trailwindow" aria-labelledby="trailinfoheader">
+    <header class="trail-panel__header">
+        <div class="trail-panel__heading">
+            <h2 id="trailinfoheader" class="trail-panel__title"></h2>
+            <span id="traillevel" class="trail-level"></span>
         </div>
-    </div>
-</div>
+        <button id="closetrailinfo" class="icon-btn" type="button" aria-label="Lukk"><i class="fa fa-times"></i></button>
+    </header>
+    <div id="trailcontent" class="trail-panel__body"></div>
+</aside>
 <div id="exportpopup"></div>
 <div id="infopopup">Laster kartdata...</div>
 

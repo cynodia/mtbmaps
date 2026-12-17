@@ -187,16 +187,6 @@ a {
     cursor: pointer;
 }
 
-#trailinfotext {
-    font-size: 18px;
-    padding: 8px;
-}
-
-#trailentrance {
-    font-size: 18px;
-    padding: 8px;
-}
-
 #routewindow {
     display: none;
     position: fixed;
@@ -494,22 +484,6 @@ a {
     transform: translateX(16px);
 }
 
-.chartBtn {
-    position: absolute;
-    right: 2px;
-    top: 1px;
-    z-index: 10;
-    font-size: 30px;
-    border: none;
-    border-right: none;
-    border-bottom: 1px solid white;
-    border-left: 1px solid white;
-    border-radius: 0 0 0 6px;
-    border-top: none;
-    background: rgba(150, 150, 150, .7);
-    cursor: pointer;
-}
-
 .title-label {
     position: absolute;
     width:auto;
@@ -540,11 +514,6 @@ a {
     .infotext {
         padding: 8px;
     }
-    #trailchart {
-        width: 100%;
-        height: 300px;
-        background: #dddddd;
-    }
     .windowed {
         font-size: 18px;
         position: fixed;
@@ -553,18 +522,6 @@ a {
         top: 0;
         left: 0;
         background: #fbfbff;
-    }
-    #trailfacts {
-        padding: 8px;
-        font-weight: bold;
-        font-size: 18px;
-    }
-    #trailmap {
-        height: 380px;
-    }
-    .trailinfosection {
-        width: 100%;
-        padding: 10px;
     }
 }
 @media only screen and (min-width: 601px) {
@@ -579,12 +536,6 @@ a {
         font-size: 18px;
         padding-bottom: 40px;
     }
-    #trailchart {
-        margin: 5px;
-        flex: 1;
-        height: 300px;
-        background: #dddddd;
-    }
     .windowed {
         position: fixed;
         left: 50%;
@@ -596,17 +547,204 @@ a {
         padding-left: 12px;
         background: #fbfbff;
     }
-    #trailfacts {
-        padding: 8px;
-        font-weight: bold;
+}
+
+/* Trail panel */
+.trail-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1050;
+    display: flex;
+    flex-direction: column;
+    width: var(--panel-width);
+    max-width: 100%;
+    background: var(--color-surface);
+    box-shadow: var(--shadow-2);
+    transform: translateX(100%);
+    visibility: hidden;
+    transition: transform var(--dur) var(--ease), visibility 0s linear var(--dur);
+}
+
+.trail-panel.is-open {
+    transform: translateX(0);
+    visibility: visible;
+    transition: transform var(--dur) var(--ease), visibility 0s;
+}
+
+.trail-panel__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+    flex: none;
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.trail-panel__heading {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+    min-width: 0;
+    padding-top: var(--space-2);
+}
+
+.trail-panel__title {
+    margin: 0;
+    font-size: var(--font-xl);
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.trail-panel #closetrailinfo {
+    flex: none;
+}
+
+.trail-level {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 2px var(--space-3) 2px var(--space-2);
+    border-radius: 999px;
+    background: #eef1ef;
+    color: var(--color-text);
+    font-size: var(--font-s);
+    font-weight: 500;
+    line-height: 1.5;
+}
+
+.trail-panel__body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.trail-panel__photo {
+    background: var(--color-border);
+}
+
+.trail-panel__photo[hidden],
+.trail-panel__section[hidden] {
+    display: none;
+}
+
+.trail-panel__photo img {
+    display: block;
+    width: 100%;
+    max-height: 260px;
+    object-fit: cover;
+}
+
+.trail-panel__content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-4) var(--space-6);
+}
+
+.stat-tiles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+}
+
+.stat-tile {
+    padding: var(--space-3);
+    border-radius: var(--radius-m);
+    background: #f3f5f3;
+    min-width: 0;
+}
+
+.stat-tile__value {
+    font-size: var(--font-l);
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.stat-tile__label {
+    margin-top: var(--space-1);
+    font-size: var(--font-s);
+    color: var(--color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+#trailmap {
+    flex: none;
+    height: 220px;
+    border-radius: var(--radius-m);
+    overflow: hidden;
+    background: #f3f5f3;
+}
+
+.trail-panel__chart {
+    position: relative;
+    flex: none;
+}
+
+#trailchart {
+    height: 240px;
+    border-radius: var(--radius-m);
+    overflow: hidden;
+    background: #f3f5f3;
+}
+
+.chartBtn {
+    position: absolute;
+    top: var(--space-2);
+    right: var(--space-2);
+    z-index: 10;
+    min-height: var(--tap);
+    padding: 0 var(--space-4);
+    border: 0;
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: var(--font-s);
+    font-weight: 500;
+    box-shadow: var(--shadow-1);
+}
+
+.trail-panel__section-title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-2);
+    font-size: var(--font-l);
+    font-weight: 700;
+}
+
+.trail-panel__section-title .fa {
+    color: var(--color-accent);
+}
+
+.trail-panel__text {
+    overflow-wrap: anywhere;
+}
+
+@media screen and (min-width: 601px) {
+    .leaflet-right {
+        transition: right var(--dur) var(--ease);
     }
-    #trailmap {
-        margin: 5px;
-        flex: 1;
-        height: 300px;
+
+    body.has-trail-panel .leaflet-right {
+        right: var(--panel-width);
     }
-    .trailinfosection {
-        flex: 1;
-        padding: 10px 0;
+}
+
+@media screen and (max-width: 600px) {
+    .trail-panel {
+        inset: 0;
+        width: 100%;
+        transform: translateY(100%);
+    }
+
+    .trail-panel.is-open {
+        transform: translateY(0);
     }
 }

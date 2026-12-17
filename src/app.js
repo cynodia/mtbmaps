@@ -1,7 +1,6 @@
 import "./css/common.css";
 import MtbMapApplication from "./js/MtbMapApplication";
 import 'leaflet/dist/leaflet.css';
-import mobile from 'is-mobile';
 import mmConfigurations from './js/Config';
 
 window.dataLayer = window.dataLayer || [];
@@ -20,7 +19,7 @@ function getUrlParameter(sParam) {
 }
 
 $( function() {
-    $('#trailcontent').load('html/trailcontent_' + (mobile() ? 'mobile' : 'desktop') + '.html', () => {
+    $('#trailcontent').load('html/trailcontent.html', () => {
         console.log("Init app");
 
         $('#closeinfobtn').click(function() {
