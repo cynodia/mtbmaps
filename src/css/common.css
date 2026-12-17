@@ -1,3 +1,46 @@
+:root {
+    --color-accent: #2d6a3e;
+    --color-accent-contrast: #ffffff;
+    --color-surface: #ffffff;
+    --color-text: #1b1f1c;
+    --color-text-muted: #5f6861;
+    --color-border: #e3e7e4;
+
+    --level-1: #090;
+    --level-2: #66f;
+    --level-3: #f00;
+
+    --radius-s: 8px;
+    --radius-m: 12px;
+    --radius-l: 20px;
+
+    --shadow-1: 0 1px 3px rgba(20, 30, 25, 0.12), 0 2px 8px rgba(20, 30, 25, 0.08);
+    --shadow-2: 0 4px 12px rgba(20, 30, 25, 0.14), 0 12px 32px rgba(20, 30, 25, 0.12);
+
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+
+    --font-s: 13px;
+    --font-m: 16px;
+    --font-l: 20px;
+    --font-xl: 24px;
+
+    --tap: 44px;
+    --panel-width: 440px;
+    --ease: cubic-bezier(0.2, 0, 0, 1);
+    --dur: 220ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --dur: 0ms;
+    }
+}
+
 
 html,body {
     box-sizing: border-box;
@@ -12,7 +55,10 @@ html {
 
 body {
     font-family: 'Ubuntu', sans-serif;
-    color: black;
+    font-size: var(--font-m);
+    line-height: 1.45;
+    color: var(--color-text);
+    -webkit-font-smoothing: antialiased;
     margin: 0;
     /* min-height is needed for pages that might scroll, ie they may contain _more_ than 100% of viewport height */
     min-height: 100%;
@@ -21,17 +67,73 @@ body {
 }
 
 button {
-    background: #dddddd;
-    border: 1px solid #eeeeee;
+    font-family: inherit;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
     cursor: pointer;
     padding: 0;
 }
 
 hr {
-    margin: 10px 0;
+    margin: var(--space-3) 0;
     height: 1px;
     border: 0;
-    background-color: #ccc;
+    background-color: var(--color-border);
+}
+
+a {
+    color: var(--color-accent);
+}
+
+.card {
+    background: var(--color-surface);
+    border-radius: var(--radius-m);
+    box-shadow: var(--shadow-1);
+}
+
+.icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--tap);
+    height: var(--tap);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: var(--font-m);
+    box-shadow: var(--shadow-1);
+    cursor: pointer;
+    transition: background var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+
+.icon-btn:hover {
+    box-shadow: var(--shadow-2);
+}
+
+.pill {
+    display: inline-block;
+    padding: 2px var(--space-3);
+    border-radius: 999px;
+    font-size: var(--font-s);
+    font-weight: 500;
+    line-height: 1.5;
+    color: #fff;
+    background: var(--color-text-muted);
+}
+
+.pill--level-1 { background: var(--level-1); }
+.pill--level-2 { background: var(--level-2); }
+.pill--level-3 { background: var(--level-3); }
+
+.section-label {
+    font-size: var(--font-s);
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
 }
 
 #outer {
@@ -261,12 +363,12 @@ hr {
 }
 
 ::-webkit-scrollbar-track {
-    color: transparent;
+    background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
     border-radius: 10px;
-    -webkit-box-shadow: inset 0 0 6px rgba(0,0,0,0.5);
+    background: rgba(27, 31, 28, 0.28);
 }
 
 
