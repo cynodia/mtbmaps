@@ -151,6 +151,7 @@ export default class MtbMapApplication {
         this.hideInfo();
     }
 
+    /** The trail a click on the current message opens; forgotten when that message goes or is replaced. */
     setClosestTrail(trail: Trail | null): void {
         this.closestTrail = trail;
     }
@@ -266,6 +267,7 @@ export default class MtbMapApplication {
         if (this.infoTimeout != null) {
             clearTimeout(this.infoTimeout);
         }
+        this.closestTrail = null;
         $('#infopopup').removeClass('is-open');
     }
 
@@ -311,10 +313,12 @@ export default class MtbMapApplication {
             clearTimeout(this.infoTimeout);
         }
 
+        this.closestTrail = null;
         $('#infopopup').html(message);
         $('#infopopup').addClass('is-open');
         this.infoTimeout = setTimeout(() => {
             $('#infopopup').removeClass('is-open');
+            this.closestTrail = null;
             this.infoTimeout = null;
         }, timeout * 1000)
     }

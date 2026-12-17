@@ -492,20 +492,21 @@ describe('showInfo', () => {
         expect(toast()).toBeNull();
         expect(isOpen('trailwindow')).toBe(false);
 
-        app.setClosestTrail(app.getClosestTrailStart(58.51, 8.81));
         app.showInfo('Nærmeste sti');
+        app.setClosestTrail(app.getClosestTrailStart(58.51, 8.81));
         $id('infopopup').click();
         expect(toast()).toBeNull();
         expect($id('trailinfoheader').textContent).toBe('Første');
     });
 
-    // BUG, not fixed: the nearest trail is never forgotten, so after one position fix a click on any later
-    // message opens that trail. Where to forget it (when the message goes, or when another one is shown) is
-    // left for a decision: GeoLocator sets the trail before it shows the message.
-    it.fails('opens no trail for a message that is not about the nearest trail', () => {
-        app.setClosestTrail(app.getClosestTrailStart(58.51, 8.81));
+    it.each([
+        ['timed out', () => vi.runAllTimers()],
+        ['been replaced', () => {}],
+        ['been hidden', () => app.hideInfo()]
+    ])('opens no trail for a later message when the one about the nearest trail has %s', (_, pass) => {
         app.showInfo('Nærmeste sti');
-        vi.runAllTimers();
+        app.setClosestTrail(app.getClosestTrailStart(58.51, 8.81));
+        pass();
         app.showInfo('Noe annet');
         $id('infopopup').click();
         expect(isOpen('trailwindow')).toBe(false);
@@ -986,6 +987,25 @@ describe('the map controls', () => {
         expect(state()).toEqual([false, true, 'true']);
         app.updateLocationButton('off');
         expect(state()).toEqual([false, false, 'false']);
+    });
+
+    it('find the nearest trail, which a click on the message opens', async () => {
+        usePhone();
+        await start();
+        vi.spyOn(app.lMap, 'flyTo').mockReturnValue(app.lMap);
+        const watchPosition = (fix: PositionCallback) => {
+            fix({coords: {latitude: 58.51, longitude: 8.81}} as GeolocationPosition);
+            return 1;
+        };
+        Object.defineProperty(navigator, 'geolocation', {value: {watchPosition, clearWatch: () => {}}, configurable: true});
+        control('Min posisjon').click();
+        Reflect.deleteProperty(navigator, 'geolocation');
+
+        expect(toast()).toContain('Nærmeste sti: Første');
+        $id('infopopup').click();
+        expect($id('trailinfoheader').textContent).toBe('Første');
+        expect(isOpen('trailwindow')).toBe(true);
+        app.closeTrailInfo();
     });
 
     it('tell a phone without geolocation that there is no position', async () => {

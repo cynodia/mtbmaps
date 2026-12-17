@@ -146,10 +146,10 @@ export default class GeoLocator {
 
     private showClosestTrailInfo(latitude: number, longitude: number, message: string): void {
         const closestTrail = this.app.getClosestTrailStart(latitude, longitude);
-        this.app.setClosestTrail(closestTrail);
         const nearestName = closestTrail ? closestTrail.getTitle() : "ukjent";
 
         this.app.showInfo(message + "<hr>Nærmeste sti: <b>" + nearestName + "</b><br>Klikk her for å åpne.", 6);
+        this.app.setClosestTrail(closestTrail); // after showInfo, which forgets the previous one
     }
 
     private updatePosition(pos: GeolocationPosition): void {
