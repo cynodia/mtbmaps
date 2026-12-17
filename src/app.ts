@@ -4,17 +4,18 @@ import 'leaflet/dist/leaflet.css';
 import mmConfigurations from './js/Config';
 
 window.dataLayer = window.dataLayer || [];
+function gtag(...args: unknown[]): void;
 function gtag(){ dataLayer.push(arguments);}
 gtag('js', new Date());
 gtag('config', 'UA-135266495-1');
 
-function getUrlParameter(sParam) {
+function getUrlParameter(sParam: string): string | true | undefined {
     const params = new URLSearchParams(window.location.search);
     if (!params.has(sParam)) {
         return undefined;
     }
 
-    const value = params.get(sParam);
+    const value = params.get(sParam)!;
     return value === '' ? true : value;
 }
 
@@ -22,10 +23,10 @@ $( function() {
     $('#trailcontent').load('html/trailcontent.html', () => {
         console.log("Init app");
 
-        let config = null;
+        let config: string | null = null;
 
         let urlParam = getUrlParameter("c");
-        if(urlParam && mmConfigurations[urlParam]) {
+        if(typeof urlParam === 'string' && mmConfigurations[urlParam]) {
             config = urlParam;
         }
 

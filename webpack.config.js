@@ -18,7 +18,7 @@ console.log("Version: " + appVersion);
 
 module.exports = {
     entry: {
-        app: './src/app.js'
+        app: './src/app.ts'
     },
     plugins: [
         new CopyPlugin({
