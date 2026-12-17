@@ -61,12 +61,17 @@ All trail/route/area configuration lives in **`src/ts/Config.ts`** (a large ~230
 - **`Route`** — same GPX loading as Trail, but represents a multi-segment suggested tour with step-by-step navigation.
 - **`GeoLocator`** — live location tracking state machine. `state` is `'off' | 'following' | 'tracking'`. `toggle()` (the location button): `off` → `following` (marker updates and the map follows); a user drag of the map moves `following` → `tracking` (marker updates, map stays put); `toggle()` in `tracking` → `following` again; `toggle()` in `following` → `off`. Uses `watchPosition` with high accuracy, paused while the page is hidden, and calls back into `MtbMapApplication` to highlight the nearest trail. The location button is shown on phones and tablets.
 - **`BottomSheet`** (`src/ts/BottomSheet.ts`) — pointer-event drag helper for the phone trail panel. Manages one element and a handle with snap points (fractions of viewport height, `[0.6, 1]`), writes the height to `--sheet-height`, adds `is-dragging` during a drag and closes the sheet when dragged far below the lowest snap.
+- **`Terrain3D`** (`src/ts/Terrain3D.ts`) — the 3D map: one MapLibre GL map in `#map3d`, with the topo tiles draped over the terrain. `show(center, zoom)` (async; gives `false` when a later call or `hide()` overtook it), `hide()`, `getView()`, static `isSupported()` (WebGL 2). All zooms in this interface are Leaflet zooms; MapLibre's are one lower. No jQuery, no Leaflet. `MtbMapApplication` owns the state (`terrainActive`) and the "3D" button.
 
 ### Two-map layout
 
-There are two Leaflet map instances:
+There are two Leaflet map instances (and, once 3D has been switched on, the MapLibre map of `Terrain3D`):
 - **`lMap`** (`#lmap`) — the main interactive map. Tile layers (topo/satellite/heatmap) and trail polylines live here. Layer visibility is zoom-dependent: title markers shown up to zoom 13, track polylines from zoom 14, trail names from zoom 15, start markers from zoom 16.
 - **`trailMap`** (`#trailmap`) — the small map inside the trail panel. Shows only the selected trail's polyline. It is re-measured and refitted by `refreshTrailPanelLayout()` (`invalidateSize`) after the panel opens or the sheet snaps, because it is sized while hidden or animating.
+
+**3D map:** `#map3d` lies over the panes of `lMap` and under its controls (z-index 500, between Leaflet's 400 and 1000), so `#lmap` is not hidden and keeps its size, and the map buttons and the legend stay in use. `body.is-3d` hides the panes, scale and attribution of `lMap`. Switching off gives the 3D camera's centre and zoom to `lMap`. Code that moves the main map should use `flyToBounds()` of `MtbMapApplication`, which moves the map that is shown. The 3D map shows terrain and topo only: no trails, markers, location, satellite or heatmap yet. It is not offered without WebGL 2 or in print render, and the image export switches back to 2D first.
+
+**MapLibre is loaded on demand**: `Terrain3D` is in the main bundle and imports only types from `maplibre-gl`; the library and its CSS come with a dynamic `import()` in the chunk `mtbmaps.maplibre.[contenthash].min.js` the first time 3D is switched on. Its worker is a separate file that `webpack.config.js` emits. A static value import of `maplibre-gl` anywhere would put 1 MB in the main bundle. Tests replace it with `src/test/fakeMapLibre.ts`.
 
 ### UI components
 
@@ -82,6 +87,7 @@ All markup is in `index.html` (static) or built by `MtbMapApplication`; all styl
 - **Topo (default):** `https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/{z}/{y}/{x}.png` (Kartverket — note `{y}/{x}` order, WMTS convention)
 - **Satellite overlay:** ArcGIS World Imagery
 - **Heatmap overlay:** Strava ride heatmap
+- **Terrain (3D):** AWS Terrain Tiles, `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png` (terrarium encoding, up to zoom 15; Kartverket's 10 m model in Norway)
 
 ### Trail levels
 
@@ -94,6 +100,7 @@ All markup is in `index.html` (static) or built by `MtbMapApplication`; all styl
 
 - `?c={areaKey}` — pre-selects an area on load (e.g. `?c=tungvekter`)
 - `#N` — opens trail with index N in the global trails array (set by the app when a trail is clicked)
+- `?view=3d` — opens in 3D; combines with `?c=` and `#N`
 - `?printRender=true` — switches to print-friendly rendering (black trails, heavier weight)
 
 ### External dependencies loaded outside the bundle

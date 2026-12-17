@@ -1,8 +1,10 @@
 import L from 'leaflet';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import MtbMapApplication from './MtbMapApplication';
+import Terrain3D from './Terrain3D';
 import type {AreaConfig, TrailConfig} from './types';
 import {gpx, northwards, serveGpx, settle, type GpxServer, type Point} from '../test/gpx';
+import {failNextMap, maps as maps3d, resetMapLibre} from '../test/fakeMapLibre';
 import {loadPage} from '../test/page';
 
 // Two areas with a few trails each, so that a test does not load 167 GPX files. The ids of the trails:
@@ -59,6 +61,9 @@ vi.mock('leaflet-image', () => ({
     default: (_: L.Map, done: (err: unknown, canvas: unknown) => void) =>
         done(null, {toBlob: (give: (blob: Blob) => void) => give(new Blob(['x']))})
 }));
+
+// MapLibre needs WebGL.
+vi.mock('maplibre-gl', () => import('../test/fakeMapLibre'));
 
 /** Nine points straight north; the three steps of the tour have three points each. */
 const TOUR1: Point[] = [58.5, 58.501, 58.502, 58.503, 58.504, 58.505, 58.506, 58.507, 58.508].map((lat) => [lat, 8.8]);
@@ -136,16 +141,16 @@ function usePhone(): void {
 }
 
 /** Makes the application as src/app.ts does, without waiting for the GPX files. */
-function create(area: string | null = 'nord'): void {
-    app = new MtbMapApplication(area);
+function create(area: string | null = 'nord', startIn3d = false): void {
+    app = new MtbMapApplication(area, startIn3d);
     vi.stubGlobal('application', app);
     app.initMap();
     // Fly without animation: jsdom draws no frames.
     vi.spyOn(app.lMap, 'flyToBounds').mockImplementation((bounds) => app.lMap.fitBounds(bounds, {animate: false}));
 }
 
-async function start(area: string | null = 'nord'): Promise<void> {
-    create(area);
+async function start(area: string | null = 'nord', startIn3d = false): Promise<void> {
+    create(area, startIn3d);
     await settle();
 }
 
@@ -166,6 +171,7 @@ beforeEach(() => {
     const noDrawing = new Proxy({}, {get: () => () => {}, set: () => true});
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(noDrawing as never);
     server = serveGpx(FILES);
+    resetMapLibre();
 });
 
 afterEach(() => {
@@ -1027,6 +1033,129 @@ describe('the map controls', () => {
             delete body[method];
             expect(asked).toBe(1);
         });
+});
+
+describe('the 3D map', () => {
+    const LOADING = 'Laster 3D-kart…';
+    /** The import of MapLibre takes longer than settle() waits. */
+    const loaded = async () => { await settle(); await vi.dynamicImportSettled(); await settle(); };
+    const button = () => control('3D-kart');
+    const isOn = () => [button().getAttribute('aria-pressed'), button().classList.contains('is-active'), isOpen('map3d'),
+        document.body.classList.contains('is-3d')];
+    const ON = ['true', true, true, true];
+    const OFF = ['false', false, false, false];
+    const click = async () => { button().click(); await loaded(); };
+
+    it('is off until its button is clicked', async () => {
+        await start();
+        expect(button().title).not.toBe('');
+        expect(isOn()).toEqual(OFF);
+        expect(maps3d).toHaveLength(0);
+    });
+
+    it('opens where the 2D map was', async () => {
+        await start();
+        app.lMap.setView([58.47, 8.77], 15, {animate: false});
+        await click();
+        expect(isOn()).toEqual(ON);
+        expect(maps3d[0].camera).toMatchObject({center: {lat: 58.47, lng: 8.77}, zoom: 14, pitch: 60});
+    });
+
+    it('gives its place and zoom back to the 2D map', async () => {
+        await start();
+        await click();
+        maps3d[0].move({center: [8.75, 58.45], zoom: 13.2});
+        await click();
+        expect(isOn()).toEqual(OFF);
+        expect(centre().lat).toBeCloseTo(58.45, 6);
+        expect(centre().lng).toBeCloseTo(8.75, 6);
+        expect(app.lMap.getZoom()).toBe(14);
+    });
+
+    it('tells that it is loading, the first time only', async () => {
+        await start();
+        button().click();
+        expect(toast()).toBe(LOADING);
+        await loaded();
+        expect(toast()).toBeNull();
+        await click();
+        button().click();
+        expect(toast()).toBeNull();
+    });
+
+    it('leaves a message alone that came while it was loading', async () => {
+        await start();
+        button().click();
+        app.showInfo('Noe annet');
+        await loaded();
+        expect(toast()).toBe('Noe annet');
+    });
+
+    it('can be switched off while it is loading', async () => {
+        await start();
+        app.lMap.setView([58.47, 8.77], 15, {animate: false});
+        button().click();
+        button().click();
+        expect(toast()).toBeNull();
+        await loaded();
+        expect(isOn()).toEqual(OFF);
+        expect(centre().lat).toBeCloseTo(58.47, 6);
+    });
+
+    it('goes back to 2D with a message when it cannot be loaded', async () => {
+        await start();
+        failNextMap('no WebGL');
+        await click();
+        expect(isOn()).toEqual(OFF);
+        expect(toast()).toBe('Kunne ikke laste 3D-kartet. Prøv igjen senere.');
+        expect(errors.splice(0).filter((e) => !LOAD_ERROR.test(String(e)))).toEqual(['Could not show the 3D map: Error: no WebGL']);
+    });
+
+    it('moves to the area that is selected', async () => {
+        await start();
+        await click();
+        row(AREA_MENU, 'Sørmarka').click();
+        await loaded();
+        expect(maps3d[0].camera.center.lat).toBeCloseTo(58.4, 1);
+        expect(maps3d[0].camera.center.lng).toBeCloseTo(8.7, 1);
+    });
+
+    it('opens from the start when asked to, at the selected area and with the trail', async () => {
+        history.replaceState(null, '', '/?view=3d#1');
+        await start('nord', true);
+        await loaded();
+        expect(isOn()).toEqual(ON);
+        expect($id('trailinfoheader').textContent).toBe('Første');
+        expect(maps3d[0].camera.center.lat).toBeCloseTo(centre().lat, 6);
+        expect(maps3d[0].camera.zoom).toBe(app.lMap.getZoom() - 1);
+        app.closeTrailInfo();
+    });
+
+    it('is not offered without WebGL', async () => {
+        vi.spyOn(Terrain3D, 'isSupported').mockReturnValue(false);
+        await start('nord', true);
+        await loaded();
+        expect(button()).toBeNull();
+        expect(maps3d).toHaveLength(0);
+    });
+
+    it('is not offered in print', async () => {
+        vi.stubGlobal('printRender', true);
+        await start('nord', true);
+        await loaded();
+        expect(button()).toBeNull();
+        expect(maps3d).toHaveLength(0);
+    });
+
+    it('is left for the export of the map as a picture', async () => {
+        vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:http://localhost/map');
+        await start();
+        await click();
+        maps3d[0].move({center: [8.75, 58.45]});
+        row(AREA_MENU, 'Eksporter bilde').click();
+        expect(isOn()).toEqual(OFF);
+        expect(centre().lat).toBeCloseTo(58.45, 6);
+    });
 });
 
 describe('parseUserGPX', () => {

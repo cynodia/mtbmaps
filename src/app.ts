@@ -38,7 +38,7 @@ $( function() {
         }
 
         console.log("Using configuration: " + config);
-        window.application = new MtbMapApplication(config);
+        window.application = new MtbMapApplication(config, getUrlParameter("view") === "3d");
 
         console.log("Init maps...");
         /* Overrides /addons */

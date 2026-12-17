@@ -2,14 +2,14 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {loadPage} from './test/page';
 
 /** What src/app.ts made of the URL. */
-interface Started { area: string | null; printRender: boolean; mapStarted: boolean }
+interface Started { area: string | null; startIn3d: boolean; printRender: boolean; mapStarted: boolean }
 const started: Started[] = [];
 
 vi.mock('./ts/MtbMapApplication', () => ({
     default: class {
         private readonly entry: Started;
-        constructor(area: string | null) {
-            this.entry = {area, printRender: window.printRender, mapStarted: false};
+        constructor(area: string | null, startIn3d: boolean) {
+            this.entry = {area, startIn3d, printRender: window.printRender, mapStarted: false};
             started.push(this.entry);
         }
         initMap(): void {
@@ -65,7 +65,25 @@ describe('?printRender=', () => {
     });
 
     it('can be combined with an area', async () => {
-        expect(await open('?printRender=true&c=asbie')).toEqual({area: 'asbie', printRender: true, mapStarted: true});
+        expect(await open('?printRender=true&c=asbie')).toEqual({area: 'asbie', startIn3d: false, printRender: true, mapStarted: true});
+    });
+});
+
+describe('?view=', () => {
+    it.each([
+        ['?view=3d', true],
+        ['?c=asbie&view=3d', true],
+        ['?view=3d#12', true],
+        ['?view=3D', false],
+        ['?view=2d', false],
+        ['?view', false],
+        ['', false]
+    ])('"%s" gives 3D from the start: %s', async (search, startIn3d) => {
+        expect((await open(search)).startIn3d).toBe(startIn3d);
+    });
+
+    it('can be combined with an area', async () => {
+        expect(await open('?view=3d&c=asbie')).toMatchObject({area: 'asbie', startIn3d: true});
     });
 });
 

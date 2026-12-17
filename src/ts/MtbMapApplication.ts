@@ -5,6 +5,7 @@ import mmConfigurations from "./Config";
 import L from 'leaflet';
 import leafletImage from "leaflet-image";
 import BottomSheet from "./BottomSheet";
+import Terrain3D from "./Terrain3D";
 import mobile from 'is-mobile';
 import {createMarkerIcon} from './MapDataUtils';
 import type {AreaConfig, LevelColors, TrailLevel} from './types';
@@ -15,6 +16,8 @@ interface FullscreenElement extends HTMLElement {
     webkitRequestFullscreen?(): void;
     msRequestFullscreen?(): void;
 }
+
+const LOADING_3D = "Laster 3D-kart…";
 
 export default class MtbMapApplication {
     private config: AreaConfig | null;
@@ -38,6 +41,9 @@ export default class MtbMapApplication {
     private readonly levelColors: LevelColors;
     private sheet: BottomSheet | null;
     private openDialogEl: JQuery | null;
+    private readonly startIn3d: boolean;
+    private readonly terrain: Terrain3D;
+    private terrainActive: boolean;
 
     /* Set by initMap() */
     lMap!: L.Map;
@@ -64,10 +70,11 @@ export default class MtbMapApplication {
     /* Only created on devices, or in states, that need them */
     private downloadButton?: JQuery;
     private locationButton?: HTMLButtonElement;
+    private terrainButton?: HTMLButtonElement;
     private backdrop?: JQuery;
     private backdropDismiss?: (() => void) | null;
 
-    constructor(config: string | null) {
+    constructor(config: string | null, startIn3d = false) {
         this.config = config ? mmConfigurations[config] : null;
         this.configName = config;
         this.infoTimeout = null;
@@ -96,6 +103,9 @@ export default class MtbMapApplication {
         };
 
         this.sheet = null;
+        this.startIn3d = startIn3d;
+        this.terrain = new Terrain3D($('#map3d')[0]);
+        this.terrainActive = false;
         this.updateStaticText();
         $('#closetrailinfo').click(this.closeTrailInfo.bind(this));
         $('#trail3dBtn').click(this.showTrail3d.bind(this));
@@ -538,6 +548,9 @@ export default class MtbMapApplication {
             this.configureRouteEvents();
 
             this.lMap.fitBounds(this.homeBounds());
+            if (this.startIn3d && this.terrainButton) {
+                this.showTerrain();
+            }
         } finally {
             // Runs from a promise callback, where a throw would not reach the window error fallback.
             this.hideLoader();
@@ -614,7 +627,7 @@ export default class MtbMapApplication {
     /** Bounds are empty until the GPX file has loaded, and Leaflet throws on empty bounds. */
     flyToIfValid(bounds: L.LatLngBounds | null): void {
         if(bounds?.isValid()) {
-            this.lMap.flyToBounds(bounds);
+            this.flyToBounds(bounds);
         }
     }
 
@@ -628,7 +641,74 @@ export default class MtbMapApplication {
     }
 
     resetMainMap(): void {
-        this.lMap.flyToBounds(this.homeBounds());
+        this.flyToBounds(this.homeBounds());
+    }
+
+    /** Moves the map that is shown, 2D or 3D. */
+    private flyToBounds(bounds: L.LatLngBounds): void {
+        if(this.terrainActive) {
+            this.showTerrainAt(bounds.getCenter(), this.lMap.getBoundsZoom(bounds));
+        } else {
+            this.lMap.flyToBounds(bounds);
+        }
+    }
+
+    toggleTerrain(): void {
+        if(this.terrainActive) {
+            this.hideTerrain();
+        } else {
+            this.showTerrain();
+        }
+    }
+
+    /** Covers the 2D map with the 3D map of the same place. */
+    private showTerrain(): void {
+        this.setTerrainActive(true);
+        if(!this.terrain.getView()) {
+            this.showInfo(LOADING_3D, 60);
+        }
+        this.showTerrainAt(this.lMap.getCenter(), this.lMap.getZoom());
+    }
+
+    private async showTerrainAt(center: L.LatLng, zoom: number): Promise<void> {
+        try {
+            if(await this.terrain.show(center, zoom)) {
+                document.body.classList.add('is-3d');
+                this.hideLoading3d();
+            }
+        } catch(e) {
+            if(this.terrainActive) {
+                console.error('Could not show the 3D map: ' + e);
+                this.hideTerrain();
+                this.showInfo("Kunne ikke laste 3D-kartet. Prøv igjen senere.", 6);
+            }
+        }
+    }
+
+    /** Shows the 2D map again, at the place the 3D camera looks at. */
+    private hideTerrain(): void {
+        const view = this.terrain.getView();
+        this.terrain.hide();
+        this.setTerrainActive(false);
+        this.hideLoading3d();
+        document.body.classList.remove('is-3d');
+        if(view) {
+            this.lMap.invalidateSize();
+            this.lMap.setView(view.center, view.zoom, {animate: false});
+        }
+    }
+
+    private setTerrainActive(active: boolean): void {
+        this.terrainActive = active;
+        this.terrainButton?.classList.toggle('is-active', active);
+        this.terrainButton?.setAttribute('aria-pressed', String(active));
+    }
+
+    /** Another message may have replaced "loading" meanwhile; that one stays. */
+    private hideLoading3d(): void {
+        if($('#infopopup').text() === LOADING_3D) {
+            this.hideInfo();
+        }
     }
 
     openContextMenu(): void {
@@ -803,6 +883,9 @@ export default class MtbMapApplication {
         if(!mobile()) {
             this.downloadButton = this.menuRow('fa-download', 'Eksporter bilde');
             this.downloadButton.on('click', () => {
+                if(this.terrainActive) {
+                    this.hideTerrain(); // the picture is made from the 2D map
+                }
                 $('#exportpopup').html("Genererer bilde...");
                 $('#exportpopup').addClass('is-open');
                 leafletImage(this.lMap, (err, canvas) => {
@@ -1029,6 +1112,12 @@ export default class MtbMapApplication {
                 }
                 addButton('Stier', 'fa-directions', () => this.openTrailMenu());
                 addButton('Meny', 'fa-bars', () => this.openContextMenu());
+                if(!window.printRender && Terrain3D.isSupported()) {
+                    this.terrainButton = addButton('3D-kart', '', () => this.toggleTerrain());
+                    this.terrainButton.textContent = '3D';
+                    this.terrainButton.title = 'Vis kartet i 3D';
+                    this.terrainButton.setAttribute('aria-pressed', 'false');
+                }
 
                 L.DomEvent.disableClickPropagation(btnDiv);
                 return btnDiv;

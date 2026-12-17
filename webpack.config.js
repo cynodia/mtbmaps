@@ -35,9 +35,6 @@ module.exports = {
             BUILD_version: JSON.stringify(appVersion),
             BUILD_buildDate: JSON.stringify((new Date()).toISOString().substr(0, 19)),
         }),
-        new webpack.optimize.LimitChunkCountPlugin({
-            maxChunks: 1,
-        }),
         new webpack.ProvidePlugin({
             $: ['jquery', '$'],
             jQuery: ['jquery', 'jQuery'],
@@ -45,9 +42,15 @@ module.exports = {
     ],
     output: {
         filename: 'mtbmaps.[name].min.js',
+        // Loaded by a bundle that may be up to a week old in the browser cache, so a new version needs a new name.
+        chunkFilename: 'mtbmaps.[name].[contenthash].min.js',
         path: path.resolve(__dirname, 'dist'),
         publicPath: "/",
         clean: true,
+    },
+    optimization: {
+        // One chunk for each dynamic import, without its libraries in a second file.
+        splitChunks: false,
     },
     resolve: {
         extensions: ['.ts', '.js'],
@@ -66,6 +69,14 @@ module.exports = {
                     'style-loader',
                     'css-loader',
                 ],
+            },
+            {
+                // A module that Terrain3D starts as a worker by its address. Named .js, which every host serves as a script.
+                test: /maplibre-gl-worker\.mjs$/,
+                type: 'asset/resource',
+                generator: {
+                    filename: 'mtbmaps.maplibre-worker.[contenthash].min.js'
+                }
             },
             {
                 test: /\.(png|svg|jpg|gif)$/,

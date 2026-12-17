@@ -169,6 +169,7 @@ a {
 
 .map-controls .icon-btn {
     font-size: var(--font-l, 20px);
+    font-weight: 700;
 }
 
 .map-legend {
@@ -845,4 +846,64 @@ body.has-route-card .toast {
 .icon-btn.is-tracking {
     background: var(--color-surface);
     color: var(--color-accent);
+}
+
+/* 3D map. Above the panes of the 2D map (400) and below its controls (1000), which stay in use. */
+#map3d {
+    position: absolute;
+    inset: 0;
+    z-index: 500;
+    background: var(--color-border);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity var(--dur) var(--ease), visibility 0s linear var(--dur);
+}
+
+#map3d.is-open {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity var(--dur) var(--ease), visibility 0s;
+}
+
+/* Out of sight and out of the tab order once the 3D map has faded in. The scale and the sources are those of the 2D map. */
+body.is-3d #lmap .leaflet-map-pane,
+body.is-3d #lmap .leaflet-control-scale,
+body.is-3d #lmap .leaflet-control-attribution {
+    visibility: hidden;
+    transition: visibility 0s linear var(--dur);
+}
+
+/* The compass is to the left of the map controls: their number differs between devices. */
+#map3d .maplibregl-ctrl-top-right {
+    right: calc(var(--tap) + var(--space-3));
+}
+
+#map3d .maplibregl-ctrl-top-right .maplibregl-ctrl {
+    margin: 10px var(--space-2) 0 0; /* 10px: the top margin Leaflet gives its controls */
+}
+
+#map3d .maplibregl-ctrl-top-right .maplibregl-ctrl-group {
+    border-radius: 50%;
+    box-shadow: var(--shadow-1);
+}
+
+#map3d .maplibregl-ctrl-compass {
+    width: var(--tap);
+    height: var(--tap);
+    border-radius: 50%;
+}
+
+@media screen and (min-width: 601px) {
+    #map3d .maplibregl-ctrl-top-right,
+    #map3d .maplibregl-ctrl-bottom-right {
+        transition: right var(--dur) var(--ease);
+    }
+
+    body.has-trail-panel #map3d .maplibregl-ctrl-top-right {
+        right: calc(var(--panel-width) + var(--tap) + var(--space-3));
+    }
+
+    body.has-trail-panel #map3d .maplibregl-ctrl-bottom-right {
+        right: var(--panel-width);
+    }
 }
