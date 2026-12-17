@@ -251,7 +251,9 @@ export default class MtbMapApplication {
         }
         this.trailMap.invalidateSize();
         trail.renderToTrackInfo(this.trailMap);
-        this.trailMap.fitBounds(trail.getBounds());
+        if(trail.getBounds().isValid()) {
+            this.trailMap.fitBounds(trail.getBounds());
+        }
         $("#trailchart").empty();
         if(this.show3d) {
             this.generateGraph3d(trail);
@@ -570,7 +572,7 @@ export default class MtbMapApplication {
                     this.currRouteSegment--;
                     $('#routeinfo').html(segment.text);
                     this.currRoute.renderSegmentMap(this.currRouteSegment, this.trackLayer, this.markerLayer);
-                    this.lMap.flyToBounds(this.currRoute.getCurrSegmentBounds()!);
+                    this.flyToIfValid(this.currRoute.getCurrSegmentBounds());
                     this.updateRouteStep();
                 }
             }
@@ -582,7 +584,7 @@ export default class MtbMapApplication {
                     this.currRouteSegment++;
                     $('#routeinfo').html(segment.text);
                     this.currRoute.renderSegmentMap(this.currRouteSegment, this.trackLayer, this.markerLayer);
-                    this.lMap.flyToBounds(this.currRoute.getCurrSegmentBounds()!);
+                    this.flyToIfValid(this.currRoute.getCurrSegmentBounds());
                     this.updateRouteStep();
                 }
             }
@@ -603,6 +605,13 @@ export default class MtbMapApplication {
             }
         }
         return closestTrail;
+    }
+
+    /** Bounds are empty until the GPX file has loaded, and Leaflet throws on empty bounds. */
+    flyToIfValid(bounds: L.LatLngBounds | null): void {
+        if(bounds?.isValid()) {
+            this.lMap.flyToBounds(bounds);
+        }
     }
 
     resetMainMap(): void {
@@ -857,7 +866,16 @@ export default class MtbMapApplication {
                                 return; // closed, or replaced by another route, while loading
                             }
                             currRoute.renderToMap(this.trackLayer, this.markerLayer);
-                            this.lMap.flyToBounds(currRoute.getBounds());
+                            if(this.currRouteSegment >= 0) { // the tour was started while loading
+                                currRoute.renderSegmentMap(this.currRouteSegment, this.trackLayer, this.markerLayer);
+                                this.flyToIfValid(currRoute.getCurrSegmentBounds());
+                            } else {
+                                this.flyToIfValid(currRoute.getBounds());
+                            }
+                        }, () => {
+                            if(this.currRoute === currRoute) {
+                                this.showInfo("Kunne ikke laste turen i kartet. Prøv igjen senere.", 6);
+                            }
                         });
                         $('#routeinfo').html(currRoute.getDescription() + this.routeHelpText);
                         this.updateRouteStep();
@@ -889,7 +907,7 @@ export default class MtbMapApplication {
                         const t = this.trails[id];
                         entry.on('click', () => {
                             this.closeTrailMenu();
-                            this.lMap.flyToBounds(t.getBounds());
+                            this.flyToIfValid(t.getBounds());
                             this.onMapElemClicked(t);
                         });
                         this.trailBody.append(entry);
@@ -1037,8 +1055,11 @@ export default class MtbMapApplication {
     }
 
     generateGraph3d(trail: Trail): void {
-        const data = new vis.DataSet();
         const coords = trail.getCoords();
+        if(coords.length === 0) {
+            return; // the GPX file has not loaded, and vis.Graph3d throws on empty data
+        }
+        const data = new vis.DataSet();
         const alts = trail.getAltitudes();
         let counter = 0;
 
@@ -1189,5 +1210,9 @@ export default class MtbMapApplication {
 
         $("#trailcontent").scrollTop(0);
         this.openTrailPanel();
+
+        if(!trail.getBounds().isValid()) {
+            this.showInfo("Kunne ikke laste stien i kartet. Last siden på nytt for å prøve igjen.", 6);
+        }
     }
 }
