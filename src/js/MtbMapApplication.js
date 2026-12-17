@@ -554,7 +554,7 @@ export default class MtbMapApplication {
         this.config = mmConfigurations[key];
         this.configName = key;
         this.ctxHeader.text(this.config.title);
-        this.ctxInfo.show();
+        this.ctxInfo.prop('hidden', false);
         this.resetMainMap();
         this.updateStaticText();
         this.populateTrailMenu();
@@ -579,7 +579,7 @@ export default class MtbMapApplication {
             });
         });
         body.append(this.ctxInfo);
-        this.ctxInfo.hide();
+        this.ctxInfo.prop('hidden', true);
 
         const ctxReset = this.menuRow('fa-home', 'Tilbakestill');
         ctxReset.on('click', () => {

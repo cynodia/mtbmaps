@@ -423,7 +423,27 @@ a {
     transition: background var(--dur) var(--ease);
 }
 
-.menu-row:hover {
+.menu-row + .menu-row {
+    border-top: 1px solid var(--color-border);
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+
+.menu-row[hidden] {
+    display: none;
+}
+
+.section-label + .menu-row[hidden] + .menu-row {
+    border-top: 0;
+}
+
+@media (hover: hover) {
+    .menu-row:hover {
+        background: var(--color-border);
+    }
+}
+
+.menu-row:active {
     background: var(--color-border);
 }
 
