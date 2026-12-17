@@ -42,7 +42,7 @@ export default class MtbMapApplication {
         this.tooltipTimer = null;
         this.currRoute = null;
         this.currRouteSegment = 0;
-        this.routeHelpText = '<br>Trykk <i style="cursor: pointer;" class="fa fa-caret-right"></i> for å starte turen.';
+        this.routeHelpText = '<br>Trykk <i class="fa fa-caret-right"></i> for å starte turen.';
 
         this.levelColors = {
             1: '#090',
@@ -56,8 +56,15 @@ export default class MtbMapApplication {
         $('#trail3dBtn').click(this.showTrail3d.bind(this));
         $('#trail2dBtn').click(this.showTrail2d.bind(this));
         $('#infopopup').click(this.infoPopupClicked.bind(this));
+        $('#closeinfobtn').on('click', () => this.closeDialog());
+        $('#closehelpbtn').on('click', () => this.closeDialog());
+        this.openDialogEl = null;
 
-        $('#routewindow').hide();
+        if(window.ResizeObserver) {
+            new ResizeObserver(() => {
+                document.body.style.setProperty('--route-card-height', $('#routewindow').outerHeight() + 'px');
+            }).observe($('#routewindow')[0]);
+        }
 
         if(this.show3d) {
             $('#trail3dBtn').hide();
@@ -203,7 +210,26 @@ export default class MtbMapApplication {
         if (this.infoTimeout != null) {
             clearTimeout(this.infoTimeout);
         }
-        $('#infopopup').fadeOut(500);
+        $('#infopopup').removeClass('is-open');
+    }
+
+    openDialog($dialog) {
+        if(this.openDialogEl) {
+            this.closeDialog();
+        }
+        this.openDialogEl = $dialog;
+        $dialog.addClass('is-open');
+        $dialog.find('.dialog__body').scrollTop(0);
+        this.showBackdrop(() => this.closeDialog());
+        $dialog.find('.dialog__header .icon-btn').trigger('focus');
+    }
+
+    closeDialog() {
+        if(this.openDialogEl) {
+            this.openDialogEl.removeClass('is-open');
+            this.openDialogEl = null;
+            this.hideBackdrop();
+        }
     }
 
     showInfo(message, timeout) {
@@ -215,9 +241,9 @@ export default class MtbMapApplication {
         }
 
         $('#infopopup').html(message);
-        $('#infopopup').fadeIn(500);
+        $('#infopopup').addClass('is-open');
         this.infoTimeout = setTimeout(() => {
-            $('#infopopup').fadeOut(500);
+            $('#infopopup').removeClass('is-open');
             this.infoTimeout = null;
         }, timeout * 1000)
     }
@@ -439,14 +465,28 @@ export default class MtbMapApplication {
         this.lMap.fitBounds(this.configName ? this.mainBounds[this.configName] : this.areaBounds);
     }
 
+    updateRouteStep() {
+        const step = $('#routestep');
+        if(this.currRoute && this.currRouteSegment >= 0) {
+            step.text((this.currRouteSegment + 1) + ' / ' + this.currRoute.getSegmentCount());
+        } else {
+            step.text('');
+        }
+        const count = this.currRoute ? this.currRoute.getSegmentCount() : 0;
+        $('#prevroutebtn').prop('hidden', this.currRouteSegment <= 0);
+        $('#nextroutebtn').prop('hidden', this.currRouteSegment + 1 >= count);
+    }
+
     configureRouteEvents() {
         $('#closeroutebtn').on('click', () => {
             if(this.currRoute) {
                 this.currRoute.removeFrom(this.trackLayer, this.markerLayer);
                 this.currRoute.removeCurrentSegment(this.trackLayer, this.markerLayer);
-                $('#routewindow').fadeOut(500);
+                $('#routewindow').removeClass('is-open');
+                $(document.body).removeClass('has-route-card');
                 this.currRoute = null;
                 this.currRouteSegment = 0;
+                this.updateRouteStep();
                 this.resetMainMap();
             }
         });
@@ -458,10 +498,7 @@ export default class MtbMapApplication {
                     $('#routeinfo').html(segment.text);
                     this.currRoute.renderSegmentMap(this.currRouteSegment, this.trackLayer, this.markerLayer);
                     this.lMap.flyToBounds(this.currRoute.getCurrSegmentBounds());
-                    $('#nextroutebtn').show();
-                    if(this.currRouteSegment === 0) {
-                        $('#prevroutebtn').hide();
-                    }
+                    this.updateRouteStep();
                 }
             }
         });
@@ -473,12 +510,7 @@ export default class MtbMapApplication {
                     $('#routeinfo').html(segment.text);
                     this.currRoute.renderSegmentMap(this.currRouteSegment, this.trackLayer, this.markerLayer);
                     this.lMap.flyToBounds(this.currRoute.getCurrSegmentBounds());
-                }
-                if(this.currRouteSegment > 0) {
-                    $('#prevroutebtn').show();
-                }
-                if(this.currRoute.getSegmentCount() === this.currRouteSegment + 1) {
-                    $('#nextroutebtn').hide();
+                    this.updateRouteStep();
                 }
             }
         });
@@ -653,9 +685,7 @@ export default class MtbMapApplication {
         this.ctxInfo = this.menuRow('fa-info-circle', 'Om området');
         this.ctxInfo.on('click', () => {
             this.closeContextMenu();
-            $('#infotext').fadeIn(500, () => {
-                $("html, body").animate({scrollTop: 0}, "slow");
-            });
+            this.openDialog($('#infotext'));
         });
         body.append(this.ctxInfo);
         this.ctxInfo.prop('hidden', !this.config);
@@ -679,12 +709,12 @@ export default class MtbMapApplication {
             this.downloadButton = this.menuRow('fa-download', 'Eksporter bilde');
             this.downloadButton.on('click', () => {
                 $('#exportpopup').html("Genererer bilde...");
-                $('#exportpopup').fadeIn(500);
+                $('#exportpopup').addClass('is-open');
                 leafletImage(this.lMap, (err, canvas) => {
                     canvas.toBlob( (blob) => {
                         $('#exportpopup').html("Eksport klar<br><a href=" + URL.createObjectURL(blob) + " download=\"kart.png\">Klikk her for å laste ned</a>");
                         $('#exportpopup a').on('click', (ev) => {
-                            $('#exportpopup').fadeOut(500);
+                            $('#exportpopup').removeClass('is-open');
                             this.closeContextMenu();
                         });
                     });
@@ -697,7 +727,7 @@ export default class MtbMapApplication {
         const ctxHelp = this.menuRow('fa-question-circle', 'Informasjon');
         ctxHelp.on('click', () => {
             this.closeContextMenu();
-            $('#helptext').fadeIn(500);
+            this.openDialog($('#helptext'));
         });
         body.append(ctxHelp);
 
@@ -748,14 +778,14 @@ export default class MtbMapApplication {
                         this.currRouteSegment = -1;
                         this.closeTrailMenu();
                         this.hideInfo();
-                        $('#prevroutebtn').hide();
-                        $('#nextroutebtn').show();
                         this.currRoute.loadTrail().then(() => {
                             this.currRoute.renderToMap(this.trackLayer, this.markerLayer);
                             this.lMap.flyToBounds(this.currRoute.getBounds());
                         });
                         $('#routeinfo').html(this.currRoute.getDescription() + this.routeHelpText);
-                        $('#routewindow').fadeIn(500);
+                        this.updateRouteStep();
+                        $(document.body).addClass('has-route-card');
+                        $('#routewindow').addClass('is-open');
                     });
                     this.trailBody.append(entry);
                 }

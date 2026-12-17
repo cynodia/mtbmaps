@@ -22,25 +22,19 @@
 <div id="outer">
     <div style="height: 100%; width: 100%;" id="lmap"></div>
 </div>
-<div class="shadowed windowed hasInnerScroller" id="infotext" style="display: none;">
-    <div class="windowheader">
-        <span>Info</span><button id="closeinfobtn" style="text-align: right; font-size: 40px; border: none; background: transparent; float: right;"><i style="cursor: pointer;" class="fa fa-times-circle"></i></button>
-    </div>
-    <div class="scrollerWrapper">
-        <div class="scrollingContent">
-            <div id="infotextcontent" class="infotext"></div>
-        </div>
-    </div>
+<div class="dialog" id="infotext" role="dialog" aria-modal="true" aria-labelledby="infotitle">
+    <header class="dialog__header">
+        <h2 id="infotitle" class="dialog__title">Info</h2>
+        <button id="closeinfobtn" class="icon-btn" type="button" aria-label="Lukk"><i class="fa fa-times"></i></button>
+    </header>
+    <div id="infotextcontent" class="dialog__body"></div>
 </div>
-<div class="windowed hasInnerScroller" id="helptext" style="display: none;">
-    <div class="windowheader">
-        <span>Informasjon</span><button id="closehelpbtn" style="text-align: right; font-size: 40px; border: none; background: transparent; float: right;"><i style="cursor: pointer;" class="fa fa-times-circle"></i></button>
-    </div>
-    <div class="scrollerWrapper">
-        <div class="scrollingContent">
-            <div id="helptextcontent" class="infotext"></div>
-        </div>
-    </div>
+<div class="dialog" id="helptext" role="dialog" aria-modal="true" aria-labelledby="helptitle">
+    <header class="dialog__header">
+        <h2 id="helptitle" class="dialog__title">Informasjon</h2>
+        <button id="closehelpbtn" class="icon-btn" type="button" aria-label="Lukk"><i class="fa fa-times"></i></button>
+    </header>
+    <div id="helptextcontent" class="dialog__body"></div>
 </div>
 <aside class="trail-panel" id="trailwindow" aria-labelledby="trailinfoheader">
     <button type="button" class="sheet-handle" aria-label="Endre størrelse"></button>
@@ -53,21 +47,16 @@
     </header>
     <div id="trailcontent" class="trail-panel__body"></div>
 </aside>
-<div id="exportpopup"></div>
-<div id="infopopup">Laster kartdata...</div>
+<div id="exportpopup" class="toast" role="status"></div>
+<div id="infopopup" class="toast is-open" role="status">Laster kartdata...</div>
 
-<div id="routewindow">
-    <div style="width: 100%; display: flex;">
-        <div style="width: 50px;">
-            <button id="prevroutebtn" style="display: none; text-align: center; width: 100%; font-size: 50px; border: none; background: transparent;"><i style="cursor: pointer;" class="fa fa-caret-left"></i></button>
-        </div>
-        <span id="routeinfo" style="flex: 1; text-align: center;"></span>
-        <div style="width: 50px;">
-            <button id="nextroutebtn" style="text-align: center; width: 100%; font-size: 50px; border: none; background: transparent;"><i style="cursor: pointer;" class="fa fa-caret-right"></i></button>
-        </div>
-    </div>
-    <div style="width: 100%; text-align: center;">
-        <button id="closeroutebtn" style="font-size: 30px; border: none; background: transparent;"><i style="cursor: pointer;" class="fa fa-times-circle"></i></button>
+<div id="routewindow" class="route-card card" role="region" aria-label="Turforslag">
+    <div id="routeinfo" class="route-card__text"></div>
+    <div class="route-card__nav">
+        <button id="prevroutebtn" class="icon-btn" type="button" aria-label="Forrige" hidden><i class="fa fa-caret-left"></i></button>
+        <span id="routestep" class="route-card__step"></span>
+        <button id="nextroutebtn" class="icon-btn" type="button" aria-label="Neste"><i class="fa fa-caret-right"></i></button>
+        <button id="closeroutebtn" class="icon-btn" type="button" aria-label="Lukk"><i class="fa fa-times"></i></button>
     </div>
 </div>
 

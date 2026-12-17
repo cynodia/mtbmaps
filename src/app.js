@@ -22,14 +22,6 @@ $( function() {
     $('#trailcontent').load('html/trailcontent.html', () => {
         console.log("Init app");
 
-        $('#closeinfobtn').click(function() {
-            $('#infotext').fadeOut(750);
-        });
-
-        $('#closehelpbtn').click(function() {
-            $('#helptext').fadeOut(750);
-        });
-
         let config = null;
 
         let urlParam = getUrlParameter("c");

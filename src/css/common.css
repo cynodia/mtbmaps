@@ -159,44 +159,6 @@ a {
     flex: 1;
 }
 
-#exportpopup {
-    position: absolute;
-    z-index: 20;
-    top: 50%;
-    left: 50%;
-    background: rgba(255,255,255,.75);
-    padding: 8px;
-    font-size: 24px;
-    border-radius: 6px;
-    transform: translateX(-50%);
-    border: 1px solid white;
-    display: none;
-}
-
-#infopopup {
-    position: absolute;
-    z-index: 20;
-    bottom: 30px;
-    left: 10%;
-    width: 80%;
-    background: rgba(255,255,255,.75);
-    padding: 8px;
-    font-size: 24px;
-    border-radius: 6px;
-    border: 1px solid white;
-    cursor: pointer;
-}
-
-#routewindow {
-    display: none;
-    position: fixed;
-    bottom: 0;
-    z-index: 5;
-    padding: 8px 2px;
-    width: 100%;
-    background: rgba(255,255,255,.75);
-}
-
 .map-controls {
     display: flex;
     flex-direction: column;
@@ -295,27 +257,6 @@ a {
     border-left: none;
     border-radius: 0 6px 6px 0;
     cursor: pointer;
-}
-
-.shadowed {
-    box-shadow: 0 0 6px #2b2b2b;
-}
-
-.hasInnerScroller {
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-}
-
-.scrollerWrapper {
-    display: flex;
-    min-height: 0px;
-}
-
-.scrollingContent {
-    z-index: 1;
-    flex: 1;
-    overflow-y: scroll;
 }
 
 .pill--dot {
@@ -504,49 +445,166 @@ a {
 }
 
 
-@media only screen and (max-width: 600px) {
-    .windowheader {
-        font-size: 34px;
-        padding: 12px 8px;
-        border-bottom: 1px solid gray;
-        background: white;
-    }
-    .infotext {
-        padding: 8px;
-    }
-    .windowed {
-        font-size: 18px;
-        position: fixed;
+/* Dialogs (info / help) */
+.dialog {
+    position: fixed;
+    inset: 0;
+    z-index: 1095;
+    display: flex;
+    flex-direction: column;
+    width: min(640px, calc(100% - 2 * var(--space-4)));
+    height: fit-content;
+    max-height: 80vh;
+    margin: auto;
+    overflow: hidden;
+    background: var(--color-surface);
+    border-radius: var(--radius-l);
+    box-shadow: var(--shadow-2);
+    opacity: 0;
+    transform: translateY(var(--space-4));
+    visibility: hidden;
+    transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease), visibility 0s linear var(--dur);
+}
+
+.dialog.is-open {
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+    transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease), visibility 0s;
+}
+
+.dialog__header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.dialog__title {
+    margin: 0;
+    font-size: var(--font-xl);
+    font-weight: 700;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.dialog__body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-4) var(--space-4) var(--space-6);
+    overflow-wrap: anywhere;
+}
+
+.dialog__body h2 {
+    margin: var(--space-4) 0 var(--space-2);
+    font-size: var(--font-l);
+}
+
+.dialog__body > h2:first-child {
+    margin-top: 0;
+}
+
+@media screen and (max-width: 600px) {
+    .dialog {
         width: 100%;
         height: 100%;
-        top: 0;
-        left: 0;
-        background: #fbfbff;
+        max-height: none;
+        border-radius: 0;
     }
 }
-@media only screen and (min-width: 601px) {
-    .windowheader {
-        font-size: 36px;
-        padding: 5px 8px;
-        border-bottom: 1px solid gray;
-        margin-bottom: 6px;
-        background: white;
-    }
-    .infotext {
-        font-size: 18px;
-        padding-bottom: 40px;
-    }
-    .windowed {
-        position: fixed;
-        left: 50%;
-        width: 1100px;
-        height: 100%;
-        margin-left: -544px;
-        top: 0px;
-        /*left: 0px;*/
-        padding-left: 12px;
-        background: #fbfbff;
-    }
+
+/* Toasts */
+.toast {
+    position: fixed;
+    bottom: var(--space-6);
+    left: 50%;
+    z-index: 1060;
+    width: max-content;
+    max-width: min(520px, calc(100% - 2 * var(--space-4)));
+    padding: var(--space-3) var(--space-5);
+    background: var(--color-surface);
+    border-radius: var(--radius-l);
+    box-shadow: var(--shadow-2);
+    font-size: var(--font-m);
+    text-align: center;
+    overflow-wrap: anywhere;
+    opacity: 0;
+    transform: translate(-50%, var(--space-2));
+    visibility: hidden;
+    transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease), bottom var(--dur) var(--ease), visibility 0s linear var(--dur);
+}
+
+.toast.is-open {
+    opacity: 1;
+    transform: translate(-50%, 0);
+    visibility: visible;
+    transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease), bottom var(--dur) var(--ease), visibility 0s;
+}
+
+#infopopup {
+    cursor: pointer;
+}
+
+body.has-route-card .toast {
+    bottom: calc(var(--route-card-height, 0px) + var(--space-4) + var(--space-2));
+}
+
+/* Route card */
+.route-card {
+    position: fixed;
+    bottom: var(--space-4);
+    left: var(--space-4);
+    right: var(--space-4);
+    z-index: 1010;
+    max-width: 520px;
+    margin: 0 auto;
+    padding: var(--space-3) var(--space-4);
+    box-shadow: var(--shadow-2);
+    opacity: 0;
+    transform: translateY(var(--space-4));
+    visibility: hidden;
+    transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease), visibility 0s linear var(--dur);
+}
+
+.route-card.is-open {
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+    transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease), visibility 0s;
+}
+
+.route-card__text {
+    max-height: 30vh;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+}
+
+.route-card__nav {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+}
+
+.route-card__nav .icon-btn[hidden] {
+    display: inline-flex;
+    visibility: hidden;
+}
+
+.route-card__nav #closeroutebtn {
+    margin-left: var(--space-2);
+}
+
+.route-card__step {
+    flex: 1;
+    text-align: center;
+    font-weight: 500;
+    color: var(--color-text-muted);
 }
 
 /* Trail panel */
