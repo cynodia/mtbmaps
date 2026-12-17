@@ -856,6 +856,10 @@ export default class MtbMapApplication {
                     const route = this.config.routes[i];
                     const entry = this.levelRow(route.level, route.title);
                     entry.on('click', () => {
+                        if(this.currRoute) {
+                            this.currRoute.removeFrom(this.trackLayer, this.markerLayer);
+                            this.currRoute.removeCurrentSegment(this.trackLayer, this.markerLayer);
+                        }
                         const currRoute = new Route(route);
                         this.currRoute = currRoute;
                         this.currRouteSegment = -1;

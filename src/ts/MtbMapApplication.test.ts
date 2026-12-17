@@ -842,8 +842,7 @@ describe('a suggested tour', () => {
         expect(step()).toBe('');
     });
 
-    // BUG: opening a tour while another one is shown leaves the first one, and its current step, on the map for good.
-    it.fails('is removed from the map when another tour is opened', async () => {
+    it('is removed from the map when another tour is opened', async () => {
         await open('Langtur');
         next();
         await open('Korttur');
