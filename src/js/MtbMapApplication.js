@@ -120,6 +120,7 @@ export default class MtbMapApplication {
         btn.setAttribute('aria-pressed', state === 'off' ? 'false' : 'true');
     }
 
+    /** @returns {import("leaflet").Map} */
     getMainMap() {
         return this.lMap;
     }

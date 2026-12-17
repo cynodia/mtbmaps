@@ -1,20 +1,34 @@
 import L from 'leaflet';
+import type {LatLng} from './types';
 
 const EARTH_RADIUS_KM = 6371;
 const LINK_PATTERN = /\[(.*?)\]/gim;
 
-function toRadians(value) {
+export interface GpxData {
+    coordinates: LatLng[];
+    /** Metres above sea level, one per coordinate. */
+    altitudes: number[];
+    /** Metres from the previous coordinate, one per coordinate. */
+    distances: number[];
+    /** Kilometres. */
+    length: number;
+    bounds: L.LatLngBounds;
+    /** Metres. */
+    heightDiff: number;
+}
+
+function toRadians(value: number): number {
     return value * Math.PI / 180;
 }
 
-function parseXml(xml) {
+function parseXml(xml: string | XMLDocument): XMLDocument {
     if (typeof xml === 'string') {
         return (new DOMParser()).parseFromString(xml, "text/xml");
     }
     return xml;
 }
 
-export function replaceLinks(str) {
+export function replaceLinks(str: string): string {
     try {
         return str.replace(LINK_PATTERN, '<a href=\'#\' onclick=\'openTrailByName("$1")\'>$1</a>');
     } catch (e) {
@@ -23,7 +37,7 @@ export function replaceLinks(str) {
     }
 }
 
-export function calcCrow(lat1, lon1, lat2, lon2) {
+export function calcCrow(lat1: number, lon1: number, lat2: number, lon2: number): number {
     const dLat = toRadians(lat2 - lat1);
     const dLon = toRadians(lon2 - lon1);
     const normalizedLat1 = toRadians(lat1);
@@ -36,7 +50,7 @@ export function calcCrow(lat1, lon1, lat2, lon2) {
     return (EARTH_RADIUS_KM * c) * 1000;
 }
 
-export function createMarkerIcon(iconUrl, iconSize, iconAnchor) {
+export function createMarkerIcon(iconUrl: string, iconSize: L.PointTuple, iconAnchor: L.PointTuple): L.Icon {
     return L.icon({
         iconUrl,
         iconSize,
@@ -44,21 +58,21 @@ export function createMarkerIcon(iconUrl, iconSize, iconAnchor) {
     });
 }
 
-export function parseGpxData(xml) {
+export function parseGpxData(xml: string | XMLDocument): GpxData {
     const document = parseXml(xml);
-    const bounds = L.latLngBounds();
-    const coordinates = [];
-    const altitudes = [];
-    const distances = [];
-    let lowest = null;
-    let highest = null;
-    let lastLat = null;
-    let lastLng = null;
+    const bounds = L.latLngBounds([]);
+    const coordinates: LatLng[] = [];
+    const altitudes: number[] = [];
+    const distances: number[] = [];
+    let lowest = null as number | null;
+    let highest = null as number | null;
+    let lastLat: number | null = null;
+    let lastLng: number | null = null;
     let length = 0;
 
     document.querySelectorAll('trkpt').forEach((trackPoint) => {
-        const lat = parseFloat(trackPoint.getAttribute('lat'));
-        const lng = parseFloat(trackPoint.getAttribute('lon'));
+        const lat = parseFloat(trackPoint.getAttribute('lat')!);
+        const lng = parseFloat(trackPoint.getAttribute('lon')!);
         const elevation = trackPoint.querySelector('ele');
         const altitude = elevation ? parseFloat(elevation.textContent) : 0;
         const distance = lastLat === null || lastLng === null ? 0 : calcCrow(lastLat, lastLng, lat, lng);

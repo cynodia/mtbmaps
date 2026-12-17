@@ -11,8 +11,34 @@
 const TAP_SLOP = 6;
 const CLOSE_FRACTION = 0.25;
 
+export interface BottomSheetOptions {
+    handle: HTMLElement;
+    /** Fractions of the viewport height, lowest first. */
+    snapPoints: number[];
+    onSnap?: (index: number) => void;
+}
+
+interface Drag {
+    id: number;
+    startY: number;
+    startH: number;
+    moved: boolean;
+}
+
 export default class BottomSheet {
-    constructor(el, opts) {
+    private readonly el: HTMLElement;
+    private readonly handle: HTMLElement;
+    private readonly snapPoints: number[];
+    private readonly onSnap: (index: number) => void;
+    private _index: number;
+    private _height: number;
+    private _isOpen: boolean;
+    private _drag: Drag | null;
+    private _suppressClick: boolean;
+    private _snapToken: number;
+    private _cleanup: (() => void) | null;
+
+    constructor(el: HTMLElement, opts: BottomSheetOptions) {
         this.el = el;
         this.handle = opts.handle;
         this.snapPoints = opts.snapPoints;
@@ -35,11 +61,11 @@ export default class BottomSheet {
         window.addEventListener('orientationchange', () => this._onResize());
     }
 
-    get snapIndex() {
+    get snapIndex(): number {
         return this._index;
     }
 
-    open(index = 0) {
+    open(index = 0): void {
         this._index = this._clampIndex(index);
         this._isOpen = true;
         this._abortPending();
@@ -50,14 +76,14 @@ export default class BottomSheet {
         this.el.classList.remove('is-dragging');
     }
 
-    close() {
+    close(): void {
         this._isOpen = false;
         this._drag = null;
         this._abortPending();
         this.el.classList.remove('is-dragging');
     }
 
-    snapTo(index) {
+    snapTo(index: number): void {
         this._index = this._clampIndex(index);
         const target = this._snapHeight(this._index);
         const changed = Math.abs(target - this._height) > 0.5;
@@ -76,7 +102,7 @@ export default class BottomSheet {
             done();
             return;
         }
-        const onEnd = (ev) => {
+        const onEnd = (ev: TransitionEvent) => {
             if(ev.target === this.el && ev.propertyName === 'height') {
                 done();
             }
@@ -89,7 +115,7 @@ export default class BottomSheet {
         };
     }
 
-    _abortPending() {
+    private _abortPending(): void {
         this._snapToken++;
         if(this._cleanup) {
             this._cleanup();
@@ -97,20 +123,20 @@ export default class BottomSheet {
         }
     }
 
-    _clampIndex(i) {
+    private _clampIndex(i: number): number {
         return Math.max(0, Math.min(this.snapPoints.length - 1, i));
     }
 
-    _snapHeight(i) {
+    private _snapHeight(i: number): number {
         return Math.round(this.snapPoints[i] * window.innerHeight);
     }
 
-    _setHeight(px) {
+    private _setHeight(px: number): void {
         this._height = px;
         this.el.style.setProperty('--sheet-height', String(px));
     }
 
-    _transitionMs() {
+    private _transitionMs(): number {
         const cs = getComputedStyle(this.el);
         const props = cs.transitionProperty.split(',').map((s) => s.trim());
         const durs = cs.transitionDuration.split(',').map((s) => s.trim());
@@ -127,7 +153,7 @@ export default class BottomSheet {
         return max;
     }
 
-    _onDown(ev) {
+    private _onDown(ev: PointerEvent): void {
         if(!this._isOpen || (ev.pointerType === 'mouse' && ev.button !== 0)) {
             return;
         }
@@ -136,7 +162,7 @@ export default class BottomSheet {
         this._drag = {id: ev.pointerId, startY: ev.clientY, startH: this._height, moved: false};
     }
 
-    _onMove(ev) {
+    private _onMove(ev: PointerEvent): void {
         const d = this._drag;
         if(!d || ev.pointerId !== d.id) {
             return;
@@ -153,7 +179,7 @@ export default class BottomSheet {
         this._setHeight(Math.max(0, Math.min(max, d.startH + dy)));
     }
 
-    _onUp(ev) {
+    private _onUp(ev: PointerEvent): void {
         const d = this._drag;
         if(!d || ev.pointerId !== d.id) {
             return;
@@ -180,7 +206,7 @@ export default class BottomSheet {
         this.snapTo(best);
     }
 
-    _onCancel(ev) {
+    private _onCancel(ev: PointerEvent): void {
         const d = this._drag;
         if(!d || ev.pointerId !== d.id) {
             return;
@@ -189,7 +215,7 @@ export default class BottomSheet {
         this.snapTo(this._index);
     }
 
-    _onClick(ev) {
+    private _onClick(ev: MouseEvent): void {
         // Pointer taps are handled on pointerup; this serves keyboard activation (Enter/Space).
         if(this._suppressClick) {
             this._suppressClick = false;
@@ -200,7 +226,7 @@ export default class BottomSheet {
         }
     }
 
-    _onResize() {
+    private _onResize(): void {
         if(this._isOpen && !this._drag) {
             this.snapTo(this._index);
         }

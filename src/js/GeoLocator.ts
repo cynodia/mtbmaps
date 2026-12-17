@@ -1,7 +1,11 @@
 import L from 'leaflet';
 import {createMarkerIcon} from './MapDataUtils';
+import type MtbMapApplication from './MtbMapApplication';
+import type {LatLng} from './types';
 
-const POSITION_OPTIONS = {enableHighAccuracy: true, timeout: 15000, maximumAge: 5000};
+export type GeoLocatorState = 'off' | 'following' | 'tracking';
+
+const POSITION_OPTIONS: PositionOptions = {enableHighAccuracy: true, timeout: 15000, maximumAge: 5000};
 
 /**
  * Location tracking state machine, driven by taps on the location button.
@@ -10,8 +14,18 @@ const POSITION_OPTIONS = {enableHighAccuracy: true, timeout: 15000, maximumAge: 
  *   tracking   - marker follows every fix, the map does not (user dragged it)
  */
 export default class GeoLocator {
+    private readonly app: MtbMapApplication;
+    private readonly onStateChange: ((state: GeoLocatorState) => void) | null;
+    private _state: GeoLocatorState;
+    private watchId: number | null;
+    private lastData: LatLng | null;
+    private mainLocationMarker: L.Marker | null;
+    private awaitingFirstFix: boolean;
+    private errorShown: boolean;
+    private dragListenerAdded: boolean;
+    private visibilityListenerAdded: boolean;
 
-    constructor(app, onStateChange) {
+    constructor(app: MtbMapApplication, onStateChange?: (state: GeoLocatorState) => void) {
         this.app = app;
         this.onStateChange = onStateChange || null;
         this._state = 'off';
@@ -24,11 +38,11 @@ export default class GeoLocator {
         this.visibilityListenerAdded = false;
     }
 
-    get state() {
+    get state(): GeoLocatorState {
         return this._state;
     }
 
-    setState(state) {
+    private setState(state: GeoLocatorState): void {
         if (this._state === state) {
             return;
         }
@@ -38,7 +52,7 @@ export default class GeoLocator {
         }
     }
 
-    toggle() {
+    toggle(): void {
         if (this._state === 'off') {
             if (!navigator.geolocation) {
                 this.app.showInfo("Posisjondata ikke tigjengelig!", 6);
@@ -61,7 +75,7 @@ export default class GeoLocator {
         }
     }
 
-    registerListeners() {
+    private registerListeners(): void {
         if (!this.dragListenerAdded) {
             this.dragListenerAdded = true;
             // dragstart fires for user drags only, not for our own panTo/flyTo
@@ -86,24 +100,24 @@ export default class GeoLocator {
         }
     }
 
-    startWatch() {
+    private startWatch(): void {
         this.clearWatch();
         this.watchId = navigator.geolocation.watchPosition(
             this.updatePosition.bind(this), this.geolocationFail.bind(this), POSITION_OPTIONS);
     }
 
-    clearWatch() {
+    private clearWatch(): void {
         if (this.watchId !== null) {
             navigator.geolocation.clearWatch(this.watchId);
             this.watchId = null;
         }
     }
 
-    stopWatch() {
+    private stopWatch(): void {
         this.clearWatch();
     }
 
-    geolocationFail(error) {
+    private geolocationFail(error: GeolocationPositionError): void {
         if (this._state === 'off') {
             return;
         }
@@ -130,7 +144,7 @@ export default class GeoLocator {
         }
     }
 
-    showClosestTrailInfo(latitude, longitude, message) {
+    private showClosestTrailInfo(latitude: number, longitude: number, message: string): void {
         const closestTrail = this.app.getClosestTrailStart(latitude, longitude);
         this.app.setClosestTrail(closestTrail);
         const nearestName = closestTrail ? closestTrail.getTitle() : "ukjent";
@@ -138,7 +152,7 @@ export default class GeoLocator {
         this.app.showInfo(message + "<hr>Nærmeste sti: <b>" + nearestName + "</b><br>Klikk her for å åpne.", 6);
     }
 
-    updatePosition(pos) {
+    private updatePosition(pos: GeolocationPosition): void {
         if (this._state === 'off') {
             return; // late callback after switching off
         }
