@@ -1,5 +1,5 @@
-import GeoLocator from "./GeoLocator";
-import Trail from "./Trail";
+import GeoLocator, {type GeoLocatorState} from "./GeoLocator";
+import Trail, {type TrailClickHandler} from "./Trail";
 import Route from "./Route";
 import mmConfigurations from "./Config";
 import L from 'leaflet';
@@ -7,36 +7,80 @@ import leafletImage from "leaflet-image";
 import BottomSheet from "./BottomSheet";
 import mobile from 'is-mobile';
 import {createMarkerIcon} from './MapDataUtils';
+import type {AreaConfig, LevelColors, TrailLevel} from './types';
+
+/** Fullscreen request methods of older browsers, missing from the DOM types. */
+interface FullscreenElement extends HTMLElement {
+    mozRequestFullScreen?(): void;
+    webkitRequestFullscreen?(): void;
+    msRequestFullscreen?(): void;
+}
 
 export default class MtbMapApplication {
+    private config: AreaConfig | null;
+    private configName: string | null;
+    private infoTimeout: number | null;
+    private readonly trails: Trail[];
+    private currDetailTrail: Trail | null;
+    private show3d: boolean;
+    private readonly mainBounds: Record<string, L.LatLngBounds>;
+    private readonly areaBounds: L.LatLngBounds;
+    private readonly geoLocator: GeoLocator;
+    private closestTrail: Trail | null;
+    private satelliteActive: boolean;
+    private heatmapActive: boolean;
+    private readonly userAddedTrails: Trail[];
+    private showingTooltips: boolean;
+    private tooltipTimer: number | null;
+    private currRoute: Route | null;
+    private currRouteSegment: number;
+    private readonly routeHelpText: string;
+    private readonly levelColors: LevelColors;
+    private sheet: BottomSheet | null;
+    private openDialogEl: JQuery | null;
 
-    constructor(config) {
+    /* Set by initMap() */
+    lMap!: L.Map;
+    private trailMap!: L.Map;
+    private titleLayer!: L.FeatureGroup;
+    private trackLayer!: L.FeatureGroup;
+    private markerLayer!: L.FeatureGroup;
+    private topologyLayer!: L.TileLayer;
+    private satelliteLayer!: L.TileLayer;
+    private heatmapLayer!: L.TileLayer;
+    private infoWindow!: L.Popup;
+
+    /* Set by setUpUI(), when all trails have been loaded */
+    private ctxMenu!: JQuery;
+    private ctxMenuVisible: boolean;
+    private ctxHeader!: JQuery;
+    private ctxInfo!: JQuery;
+    private satelliteButton!: JQuery;
+    private heatmapButton!: JQuery;
+    private trailMenu!: JQuery;
+    private trailMenuVisible: boolean;
+    private trailBody!: JQuery;
+
+    /* Only created on devices, or in states, that need them */
+    private downloadButton?: JQuery;
+    private locationButton?: HTMLButtonElement;
+    private backdrop?: JQuery;
+    private backdropDismiss?: (() => void) | null;
+
+    constructor(config: string | null) {
         this.config = config ? mmConfigurations[config] : null;
         this.configName = config;
-        this.trailMap = null;
         this.infoTimeout = null;
         this.trails = [];
         this.currDetailTrail = null;
         this.show3d = true; /* 3D by default */
         this.mainBounds = {};
-        this.areaBounds = L.latLngBounds();
+        this.areaBounds = L.latLngBounds([]);
         this.geoLocator = new GeoLocator(this, (state) => this.updateLocationButton(state));
         this.closestTrail = null;
         this.ctxMenuVisible = false;
-        this.trailMenu = null;
         this.trailMenuVisible = false;
-        this.trailBody = null;
-        /** @type {import("leaflet").Map} */
-        this.lMap = null;
-        this.titleLayer = null;
-        this.trackLayer = null;
-        this.markerLayer = null;
-        this.topologyLayer = null;
-        this.satelliteLayer = null;
         this.satelliteActive = false;
-        this.satelliteButton = null;
-        this.heatmapLayer = null;
-        this.heatmapButton = null;
         this.heatmapActive = false;
         this.userAddedTrails = [];
         this.showingTooltips = false;
@@ -76,7 +120,7 @@ export default class MtbMapApplication {
         }
     }
 
-    updateStaticText() {
+    updateStaticText(): void {
         if(this.config) {
             $('#infotextcontent').html(
                 this.config.main.infoText
@@ -100,18 +144,18 @@ export default class MtbMapApplication {
         );
     }
 
-    infoPopupClicked() {
+    infoPopupClicked(): void {
         if(this.closestTrail) {
             this.onMapElemClicked(this.closestTrail);
         }
         this.hideInfo();
     }
 
-    setClosestTrail(trail) {
+    setClosestTrail(trail: Trail | null): void {
         this.closestTrail = trail;
     }
 
-    updateLocationButton(state) {
+    updateLocationButton(state: GeoLocatorState): void {
         const btn = this.locationButton;
         if (!btn) {
             return;
@@ -121,16 +165,15 @@ export default class MtbMapApplication {
         btn.setAttribute('aria-pressed', state === 'off' ? 'false' : 'true');
     }
 
-    /** @returns {import("leaflet").Map} */
-    getMainMap() {
+    getMainMap(): L.Map {
         return this.lMap;
     }
 
-    getTrailMap() {
+    getTrailMap(): L.Map {
         return this.trailMap;
     }
 
-    closeTrailInfo() {
+    closeTrailInfo(): void {
         if(this.currDetailTrail) {
             this.currDetailTrail.removeFromTrackInfo(this.trailMap);
             this.currDetailTrail = null;
@@ -147,7 +190,7 @@ export default class MtbMapApplication {
      * Slides the trail panel in. The mini-map and chart are laid out once the slide has finished
      * (or immediately when the panel is already open or motion is reduced).
      */
-    openTrailPanel() {
+    openTrailPanel(): void {
         const panel = $("#trailwindow");
         $(document.body).addClass('has-trail-panel');
         if(panel.hasClass('is-open')) {
@@ -194,14 +237,14 @@ export default class MtbMapApplication {
         };
         const timer = setTimeout(finish, duration + 150);
         panel.on('transitionend.trailpanel', (ev) => {
-            if(ev.target === panel[0] && ev.originalEvent.propertyName === 'transform') {
+            if(ev.target === panel[0] && (ev.originalEvent as TransitionEvent).propertyName === 'transform') {
                 finish();
             }
         });
     }
 
     /** Re-measures the mini-map, refits it to the current trail and redraws the chart. Safe to call at any time. */
-    refreshTrailPanelLayout() {
+    refreshTrailPanelLayout(): void {
         const trail = this.currDetailTrail;
         if(!trail || !this.trailMap) {
             return;
@@ -217,7 +260,7 @@ export default class MtbMapApplication {
         }
     }
 
-    hideInfo() {
+    hideInfo(): void {
         if (this.infoTimeout != null) {
             clearTimeout(this.infoTimeout);
         }
@@ -225,7 +268,7 @@ export default class MtbMapApplication {
     }
 
     /** Fades out the startup loader from index.html, then hides it. Idempotent; a no-op if it is already gone. */
-    hideLoader() {
+    hideLoader(): void {
         const el = document.getElementById('apploader');
         if (!el || el.hidden || el.classList.contains('is-done')) {
             return;
@@ -239,7 +282,7 @@ export default class MtbMapApplication {
         }
     }
 
-    openDialog($dialog) {
+    openDialog($dialog: JQuery): void {
         if(this.openDialogEl) {
             this.closeDialog();
         }
@@ -250,7 +293,7 @@ export default class MtbMapApplication {
         $dialog.find('.dialog__header .icon-btn').trigger('focus');
     }
 
-    closeDialog() {
+    closeDialog(): void {
         if(this.openDialogEl) {
             this.openDialogEl.removeClass('is-open');
             this.openDialogEl = null;
@@ -258,7 +301,7 @@ export default class MtbMapApplication {
         }
     }
 
-    showInfo(message, timeout) {
+    showInfo(message: string, timeout?: number): void {
         if (!timeout) {
             timeout = 4;
         }
@@ -274,7 +317,7 @@ export default class MtbMapApplication {
         }, timeout * 1000)
     }
 
-    initMap() {
+    initMap(): void {
         this.lMap = L.map('lmap', {
             zoomControl: false,
             preferCanvas: true,
@@ -392,7 +435,7 @@ export default class MtbMapApplication {
                 }
         ).addTo(this.trailMap);
 
-        let trailToLoad = null;
+        let trailToLoad: Trail | null = null;
         let trailIdxToLoad = -1;
         if (typeof window.location.hash === 'string' && window.location.hash.length > 1) {
             trailIdxToLoad = parseInt(window.location.hash.substr(1));
@@ -405,7 +448,7 @@ export default class MtbMapApplication {
                 const trails = mmConfigurations[config].trails;
                 let trailsToLoad = 0;
                 const cfg = mmConfigurations[config];
-                this.mainBounds[config] = L.latLngBounds();
+                this.mainBounds[config] = L.latLngBounds([]);
 
                 /** Add markers */
                 for (let key in cfg.markers) {
@@ -427,7 +470,7 @@ export default class MtbMapApplication {
                 }
 
                 /** Add titles */
-                const titleMarker = new L.marker([cfg.main.center.lat, cfg.main.center.lng], {
+                const titleMarker = L.marker([cfg.main.center.lat, cfg.main.center.lng], {
                     icon: createMarkerIcon('data/imgs/marker_star.png', [30, 30], [15, 30])
                 });
                 titleMarker.bindTooltip(cfg.title + '<br>' + trails.length + ' stier', {
@@ -472,7 +515,7 @@ export default class MtbMapApplication {
 
     }
 
-    setUpUI(trailToLoad) {
+    setUpUI(trailToLoad: Trail | null): void {
         try {
             this.createContextMenu();
             this.createTrailMenu();
@@ -495,7 +538,7 @@ export default class MtbMapApplication {
         }
     }
 
-    updateRouteStep() {
+    updateRouteStep(): void {
         const step = $('#routestep');
         if(this.currRoute && this.currRouteSegment >= 0) {
             step.text((this.currRouteSegment + 1) + ' / ' + this.currRoute.getSegmentCount());
@@ -507,7 +550,7 @@ export default class MtbMapApplication {
         $('#nextroutebtn').prop('hidden', this.currRouteSegment + 1 >= count);
     }
 
-    configureRouteEvents() {
+    configureRouteEvents(): void {
         $('#closeroutebtn').on('click', () => {
             if(this.currRoute) {
                 this.currRoute.removeFrom(this.trackLayer, this.markerLayer);
@@ -527,7 +570,7 @@ export default class MtbMapApplication {
                     this.currRouteSegment--;
                     $('#routeinfo').html(segment.text);
                     this.currRoute.renderSegmentMap(this.currRouteSegment, this.trackLayer, this.markerLayer);
-                    this.lMap.flyToBounds(this.currRoute.getCurrSegmentBounds());
+                    this.lMap.flyToBounds(this.currRoute.getCurrSegmentBounds()!);
                     this.updateRouteStep();
                 }
             }
@@ -539,7 +582,7 @@ export default class MtbMapApplication {
                     this.currRouteSegment++;
                     $('#routeinfo').html(segment.text);
                     this.currRoute.renderSegmentMap(this.currRouteSegment, this.trackLayer, this.markerLayer);
-                    this.lMap.flyToBounds(this.currRoute.getCurrSegmentBounds());
+                    this.lMap.flyToBounds(this.currRoute.getCurrSegmentBounds()!);
                     this.updateRouteStep();
                 }
             }
@@ -547,9 +590,9 @@ export default class MtbMapApplication {
 
     }
 
-    getClosestTrailStart(lat, lng) {
+    getClosestTrailStart(lat: number, lng: number): Trail | null {
         let closestDist = Infinity;
-        let closestTrail = null;
+        let closestTrail: Trail | null = null;
         for(let i = 0; i < this.trails.length; i++) {
             if(this.trails[i].getLevel() > 0) {
                 const dist = this.trails[i].distanceTo(lat, lng);
@@ -562,48 +605,48 @@ export default class MtbMapApplication {
         return closestTrail;
     }
 
-    resetMainMap() {
+    resetMainMap(): void {
         this.lMap.flyToBounds(this.configName ? this.mainBounds[this.configName] : this.areaBounds);
     }
 
-    openContextMenu() {
+    openContextMenu(): void {
         this.closeTrailMenu();
         this.openDrawer(this.ctxMenu, () => this.closeContextMenu());
         this.ctxMenuVisible = true;
     }
 
-    closeContextMenu() {
+    closeContextMenu(): void {
         if(this.ctxMenuVisible) {
             this.ctxMenuVisible = false;
             this.closeDrawer(this.ctxMenu);
         }
     }
 
-    openTrailMenu() {
+    openTrailMenu(): void {
         this.closeContextMenu();
         this.openDrawer(this.trailMenu, () => this.closeTrailMenu());
         this.trailMenuVisible = true;
     }
 
-    closeTrailMenu() {
+    closeTrailMenu(): void {
         if(this.trailMenuVisible) {
             this.trailMenuVisible = false;
             this.closeDrawer(this.trailMenu);
         }
     }
 
-    openDrawer($drawer, onDismiss) {
+    openDrawer($drawer: JQuery, onDismiss: () => void): void {
         $drawer.addClass('is-open').removeAttr('aria-hidden');
         this.showBackdrop(onDismiss);
         $drawer.find('.drawer__header .icon-btn').trigger('focus');
     }
 
-    closeDrawer($drawer) {
+    closeDrawer($drawer: JQuery): void {
         $drawer.removeClass('is-open').attr('aria-hidden', 'true');
         this.hideBackdrop();
     }
 
-    showBackdrop(onDismiss) {
+    showBackdrop(onDismiss: () => void): void {
         if(!this.backdrop) {
             this.backdrop = $('<div class="drawer-backdrop"/>').appendTo(document.body);
             this.backdrop.on('click', () => {
@@ -621,14 +664,14 @@ export default class MtbMapApplication {
         this.backdrop.addClass('is-open');
     }
 
-    hideBackdrop() {
+    hideBackdrop(): void {
         this.backdropDismiss = null;
         if(this.backdrop) {
             this.backdrop.removeClass('is-open');
         }
     }
 
-    menuRow(icon, label) {
+    menuRow(icon: string, label: string): JQuery {
         const row = $('<button type="button" class="menu-row"/>');
         if(icon) {
             row.append($('<i class="menu-row__icon fa"/>').addClass(icon));
@@ -637,14 +680,14 @@ export default class MtbMapApplication {
         return row;
     }
 
-    levelRow(level, label) {
+    levelRow(level: TrailLevel, label: string): JQuery {
         const row = $('<button type="button" class="menu-row"/>');
         row.append($('<span class="menu-row__icon pill pill--dot"/>').addClass('pill--level-' + level));
         row.append($('<span class="menu-row__label"/>').text(label));
         return row;
     }
 
-    switchRow(icon, label, on) {
+    switchRow(icon: string, label: string, on: boolean): JQuery {
         const row = this.menuRow(icon, label);
         row.attr('role', 'switch');
         row.append('<span class="switch"/>');
@@ -652,13 +695,13 @@ export default class MtbMapApplication {
         return row;
     }
 
-    setSwitch($row, on) {
+    setSwitch($row: JQuery, on: boolean): void {
         $row.toggleClass('is-on', !!on);
         $row.find('.switch').toggleClass('is-on', !!on);
         $row.attr('aria-checked', on ? 'true' : 'false');
     }
 
-    drawerHeader(title, onClose) {
+    drawerHeader(title: string, onClose: () => void): { header: JQuery; titleEl: JQuery } {
         const header = $('<div class="drawer__header"/>');
         const titleEl = $('<div class="drawer__title"/>').text(title);
         const close = $('<button type="button" class="icon-btn" aria-label="Lukk"><i class="fa fa-times"></i></button>');
@@ -667,7 +710,7 @@ export default class MtbMapApplication {
         return {header, titleEl};
     }
 
-    parseUserGPX(title, data) {
+    parseUserGPX(title: string, data: string | XMLDocument): void {
         let t = new Trail({
             url: 'data/trails/tungvekter/lysloypa.gpx',
             title: title,
@@ -682,16 +725,16 @@ export default class MtbMapApplication {
         }, { 1: '#000000' }, 0, this.infoWindow);
         t.parseGpx(data);
         t.renderToMap(this.trackLayer, this.markerLayer, this.onMapElemClicked.bind(this), true);
-        this.mainBounds[this.configName].extend(t.getBounds().getNorthEast());
-        this.mainBounds[this.configName].extend(t.getBounds().getSouthWest());
-        this.lMap.fitBounds(this.mainBounds[this.configName]);
+        this.mainBounds[this.configName!].extend(t.getBounds().getNorthEast());
+        this.mainBounds[this.configName!].extend(t.getBounds().getSouthWest());
+        this.lMap.fitBounds(this.mainBounds[this.configName!]);
         this.userAddedTrails.push(t);
 
         this.showInfo("Brukerdefinert sti lagt til. Denne forsvinner så snart du laster siden på nytt.", 5);
 
     }
 
-    setConfiguration(key) {
+    setConfiguration(key: string): void {
         this.config = mmConfigurations[key];
         this.configName = key;
         this.ctxHeader.text(this.config.title);
@@ -699,12 +742,12 @@ export default class MtbMapApplication {
         this.resetMainMap();
         this.updateStaticText();
         this.populateTrailMenu();
-        if (history.replaceState) {
+        if (window.history.replaceState) {
             window.history.replaceState(null, '', '?c=' + key);
         }
     }
 
-    createContextMenu() {
+    createContextMenu(): void {
         this.ctxMenu = $('<aside class="drawer" aria-hidden="true"/>');
         this.ctxMenu.append(this.drawerHeader('mtbmaps.net', () => this.closeContextMenu()).header);
         const body = $('<div class="drawer__body"/>');
@@ -742,7 +785,7 @@ export default class MtbMapApplication {
                 $('#exportpopup').addClass('is-open');
                 leafletImage(this.lMap, (err, canvas) => {
                     canvas.toBlob( (blob) => {
-                        $('#exportpopup').html("Eksport klar<br><a href=" + URL.createObjectURL(blob) + " download=\"kart.png\">Klikk her for å laste ned</a>");
+                        $('#exportpopup').html("Eksport klar<br><a href=" + URL.createObjectURL(blob!) + " download=\"kart.png\">Klikk her for å laste ned</a>");
                         $('#exportpopup a').on('click', (ev) => {
                             $('#exportpopup').removeClass('is-open');
                             this.closeContextMenu();
@@ -779,7 +822,7 @@ export default class MtbMapApplication {
         this.ctxMenuVisible = false;
     }
 
-    createTrailMenu() {
+    createTrailMenu(): void {
         this.trailMenu = $('<aside class="drawer" aria-hidden="true"/>');
         const h = this.drawerHeader('', () => this.closeTrailMenu());
         h.titleEl.attr('id', 'trailList');
@@ -791,13 +834,13 @@ export default class MtbMapApplication {
         this.trailMenuVisible = false;
     }
 
-    populateTrailMenu() {
+    populateTrailMenu(): void {
         this.trailBody.empty();
 
         if(this.config) {
             $('#trailList').text(this.config.title);
 
-            if (this.config.hasOwnProperty('routes') && this.config.routes.length > 0) {
+            if (this.config.routes && this.config.routes.length > 0) {
                 this.trailBody.append($('<div class="section-label"/>').text('Turforslag'));
 
                 for (let i = 0; i < this.config.routes.length; i++) {
@@ -809,8 +852,8 @@ export default class MtbMapApplication {
                         this.closeTrailMenu();
                         this.hideInfo();
                         this.currRoute.loadTrail().then(() => {
-                            this.currRoute.renderToMap(this.trackLayer, this.markerLayer);
-                            this.lMap.flyToBounds(this.currRoute.getBounds());
+                            this.currRoute!.renderToMap(this.trackLayer, this.markerLayer);
+                            this.lMap.flyToBounds(this.currRoute!.getBounds());
                         });
                         $('#routeinfo').html(this.currRoute.getDescription() + this.routeHelpText);
                         this.updateRouteStep();
@@ -865,7 +908,7 @@ export default class MtbMapApplication {
 
     }
 
-    requestFullscreen(elem) {
+    requestFullscreen(elem: FullscreenElement): void {
         if (elem.requestFullscreen) {
             elem.requestFullscreen();
         } else if (elem.mozRequestFullScreen) { /* Firefox */
@@ -877,14 +920,14 @@ export default class MtbMapApplication {
         }
     }
 
-    addUIOverlays() {
+    addUIOverlays(): void {
         if(!window.printRender) {
             L.Control.MtbMapsInfo = L.Control.extend({
-                onAdd: (map) => {
+                onAdd: (map: L.Map) => {
                     const legend = document.createElement('div');
                     legend.className = 'map-legend card';
-                    const row = (swatch, label) => '<div class="map-legend__row">' + swatch + '<span>' + label + '</span></div>';
-                    const sw = (n) => '<i class="map-legend__swatch map-legend__swatch--' + n + '"></i>';
+                    const row = (swatch: string, label: string) => '<div class="map-legend__row">' + swatch + '<span>' + label + '</span></div>';
+                    const sw = (n: TrailLevel) => '<i class="map-legend__swatch map-legend__swatch--' + n + '"></i>';
                     legend.innerHTML =
                         '<button type="button" class="map-legend__toggle" aria-label="Tegnforklaring" aria-expanded="true"><i class="fa fa-layer-group"></i></button>' +
                         '<div class="map-legend__body">' +
@@ -897,8 +940,8 @@ export default class MtbMapApplication {
                         row('<img class="map-legend__marker" src="data/imgs/marker_you.png" alt=""/>', 'Deg') +
                         '</div>';
 
-                    const toggle = legend.querySelector('.map-legend__toggle');
-                    const setCollapsed = (collapsed) => {
+                    const toggle = legend.querySelector('.map-legend__toggle')!;
+                    const setCollapsed = (collapsed: boolean) => {
                         legend.classList.toggle('is-collapsed', collapsed);
                         toggle.setAttribute('aria-expanded', String(!collapsed));
                     };
@@ -910,7 +953,7 @@ export default class MtbMapApplication {
                     L.DomEvent.disableClickPropagation(legend);
                     return legend;
                 },
-                onRemove: function (map) {
+                onRemove: function (map: L.Map) {
                     // Nothing to do here
                 }
             });
@@ -920,11 +963,11 @@ export default class MtbMapApplication {
         }
 
         L.Control.MtbMapsMenu = L.Control.extend({
-            onAdd: (map) => {
+            onAdd: (map: L.Map) => {
                 const btnDiv = document.createElement('div');
                 btnDiv.className = 'map-controls';
 
-                const addButton = (label, icon, handler) => {
+                const addButton = (label: string, icon: string, handler: () => void) => {
                     const btn = document.createElement('button');
                     btn.type = 'button';
                     btn.className = 'icon-btn';
@@ -951,7 +994,7 @@ export default class MtbMapApplication {
                 L.DomEvent.disableClickPropagation(btnDiv);
                 return btnDiv;
             },
-            onRemove: function(map) {
+            onRemove: function(map: L.Map) {
                 // Nothing to do here
             }
         });
@@ -960,7 +1003,7 @@ export default class MtbMapApplication {
         buttons.addTo(this.lMap);
     }
 
-    toggleSatellite() {
+    toggleSatellite(): void {
         if(this.satelliteActive) {
             this.satelliteLayer.removeFrom(this.lMap);
             this.topologyLayer.addTo(this.lMap);
@@ -975,7 +1018,7 @@ export default class MtbMapApplication {
         }
     }
 
-    toggleHeatmap() {
+    toggleHeatmap(): void {
         if(this.heatmapActive) {
             this.heatmapLayer.removeFrom(this.lMap);
         } else {
@@ -989,7 +1032,7 @@ export default class MtbMapApplication {
         }
     }
 
-    generateGraph3d(trail) {
+    generateGraph3d(trail: Trail): void {
         const data = new vis.DataSet();
         const coords = trail.getCoords();
         const alts = trail.getAltitudes();
@@ -1020,10 +1063,10 @@ export default class MtbMapApplication {
             xLabel: '',
             yLabel: '',
             zLabel: 'moh',
-            xValueLabel: (x) => {
+            xValueLabel: (x: number) => {
                 return "";
             },
-            yValueLabel: (y) => {
+            yValueLabel: (y: number) => {
                 return "";
             }
         };
@@ -1031,7 +1074,7 @@ export default class MtbMapApplication {
         new vis.Graph3d(document.getElementById('trailchart'), data, options);
     }
 
-    generateGraph2d(trail) {
+    generateGraph2d(trail: Trail): void {
         const data = new vis.DataSet();
         const alts = trail.getAltitudes();
         const dists = trail.getDistances();
@@ -1059,7 +1102,7 @@ export default class MtbMapApplication {
         new vis.Graph2d(document.getElementById('trailchart'), data, options);
     }
 
-    showTrail3d() {
+    showTrail3d(): void {
         this.show3d = true;
         $('#trail3dBtn').hide();
         $('#trail2dBtn').show();
@@ -1070,7 +1113,7 @@ export default class MtbMapApplication {
         this.generateGraph3d(this.currDetailTrail);
     }
 
-    showTrail2d() {
+    showTrail2d(): void {
         this.show3d = false;
         $('#trail3dBtn').show();
         $('#trail2dBtn').hide();
@@ -1081,14 +1124,14 @@ export default class MtbMapApplication {
         this.generateGraph2d(this.currDetailTrail);
     }
 
-    openTrail(id) {
+    openTrail(id: number): void {
         this.onMapElemClicked(this.trails[id]);
     }
 
-    openTrailByName(name) {
+    openTrailByName(name: string): void {
         name = name.toLowerCase();
         for(let i = 0; i < this.trails.length; i++) {
-            if(this.trails[i].getTitle() && this.trails[i].getTitle().toLowerCase() === name) {
+            if(this.trails[i].getTitle() && this.trails[i].getTitle()!.toLowerCase() === name) {
                 if(this.currDetailTrail) {
                     this.currDetailTrail.removeFromTrackInfo(this.trailMap);
                     this.currDetailTrail = null;
@@ -1099,15 +1142,15 @@ export default class MtbMapApplication {
         }
     }
 
-    onMapElemClicked(trail) {
+    onMapElemClicked(trail: Trail): void {
         if(this.currDetailTrail) {
             this.currDetailTrail.removeFromTrackInfo(this.trailMap);
         }
         this.currDetailTrail = trail;
 
-        window.location.hash = trail.getId();
+        window.location.hash = String(trail.getId());
 
-        $("#trailinfoheader").html(trail.getTitle());
+        $("#trailinfoheader").html(trail.getTitle() ?? '');
         const level = trail.getLevel();
         $("#traillevel").empty()
                 .append($('<span class="pill pill--dot"/>').addClass(level > 0 ? 'pill--level-' + level : ''))
@@ -1127,12 +1170,12 @@ export default class MtbMapApplication {
 
         const entrance = trail.getFindStartText();
         const infoText = trail.getInfoText();
-        $('#trailentrance').html(entrance);
-        $("#trailinfotext").html(infoText);
+        $('#trailentrance').html(entrance ?? '');
+        $("#trailinfotext").html(infoText ?? '');
         $('#trailentrance').closest('.trail-panel__section').prop('hidden', !entrance);
         $('#trailinfotext').closest('.trail-panel__section').prop('hidden', !infoText);
 
-        const tile = (value, label) => $('<div class="stat-tile"/>')
+        const tile = (value: string, label: string) => $('<div class="stat-tile"/>')
                 .append($('<div class="stat-tile__value"/>').text(value))
                 .append($('<div class="stat-tile__label"/>').text(label));
         $("#trailfacts").empty().append(
