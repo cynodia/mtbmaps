@@ -56,7 +56,8 @@ module.exports = {
         rules: [
             {
                 test: /\.ts$/,
-                use: 'ts-loader',
+                // tsconfig.build.json leaves out the tests, which tsconfig.json (editor, typecheck) includes.
+                use: { loader: 'ts-loader', options: { configFile: 'tsconfig.build.json' } },
                 exclude: /node_modules/,
             },
             {
