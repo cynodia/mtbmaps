@@ -26,7 +26,7 @@ $( function() {
         let config: string | null = null;
 
         let urlParam = getUrlParameter("c");
-        if(typeof urlParam === 'string' && mmConfigurations[urlParam]) {
+        if(typeof urlParam === 'string' && Object.prototype.hasOwnProperty.call(mmConfigurations, urlParam)) {
             config = urlParam;
         }
 

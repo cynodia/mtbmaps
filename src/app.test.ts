@@ -47,8 +47,7 @@ describe('?c=', () => {
         expect((await open(search)).area).toBeNull();
     });
 
-    // BUG: names every object has are taken for areas, and the application then fails to start.
-    it.fails.each(['constructor', 'toString', '__proto__'])('selects no area for the object property "%s"', async (name) => {
+    it.each(['constructor', 'toString', '__proto__'])('selects no area for the object property "%s"', async (name) => {
         expect((await open('?c=' + name)).area).toBeNull();
     });
 });
