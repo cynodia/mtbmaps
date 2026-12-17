@@ -28,9 +28,14 @@ function parseXml(xml: string | XMLDocument): XMLDocument {
     return xml;
 }
 
+/**
+ * Turns each [Trail name] into a link that opens that trail. The default action is cancelled first:
+ * following href='#' would clear the location hash, which holds the id of the open trail.
+ */
 export function replaceLinks(str: string): string {
     try {
-        return str.replace(LINK_PATTERN, '<a href=\'#\' onclick=\'openTrailByName("$1")\'>$1</a>');
+        return str.replace(LINK_PATTERN,
+                '<a href=\'#\' onclick=\'event.preventDefault(); application.openTrailByName("$1")\'>$1</a>');
     } catch (e) {
         console.error(e);
         return str;
