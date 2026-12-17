@@ -122,15 +122,12 @@ describe('parseGpxData', () => {
     });
 
     it('gives the length in kilometres', () => {
-        expect(parseGpxData(gpx(northwards(58.5, 8.8, [100.2, 250.4]))).length).toBeCloseTo(0.35, 6);
+        expect(parseGpxData(gpx(northwards(58.5, 8.8, [100.2, 250.4]))).length).toBeCloseTo(0.3506, 6);
     });
 
-    // BUG, not fixed: every step is rounded down to whole metres before it is added. GPS points lie 1-6 m
-    // apart, so the length shown for the trails is 2-25 % too short (Halv Fire: 510 m shown, 588 m walked).
-    // A fix changes the length shown for every trail, so it is left for a decision.
-    it.fails('does not lose the fraction of a metre in every step', () => {
+    it('does not lose the fraction of a metre in every step', () => {
         const data = parseGpxData(gpx(northwards(58.5, 8.8, new Array(100).fill(3.9))));
-        expect(data.length).toBeCloseTo(0.39, 2);
+        expect(data.length).toBeCloseTo(0.39, 6);
     });
 
     it('reads a real GPX file', () => {

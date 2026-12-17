@@ -85,7 +85,7 @@ export function parseGpxData(xml: string | XMLDocument): GpxData {
         coordinates.push({lat, lng});
         distances.push(distance);
         altitudes.push(altitude);
-        length += Math.floor(distance) / 1000;
+        length += distance / 1000;
         bounds.extend(L.latLng(lat, lng));
 
         lastLat = lat;

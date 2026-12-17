@@ -81,7 +81,7 @@ describe('loading', () => {
         serveGpx({'data/routes/test.gpx': TRACK});
         const route = new Route(config());
         await expect(route.loadTrail()).resolves.toBe(route);
-        expect(route.getLength()).toBeCloseTo(0.09, 6);
+        expect(route.getLength()).toBeCloseTo(0.0945, 6);
         expect(route.getHeightDiff()).toBe(9);
         expect(route.getAltitudes()).toHaveLength(10);
         expect(route.getDistances()[1]).toBeCloseTo(10.5, 3);

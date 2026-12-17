@@ -242,7 +242,7 @@ export default class Trail {
                             this.infoTimeout = null;
                             this.infoWindow.setLatLng(e.latlng);
                             this.infoWindow.setContent("<b>" + this.getTitle() + "</b>" +
-                                    "<br>Lengde: <b>" + Math.round(this.getLength() * 10000) / 10 + "m" + "</b>" +
+                                    "<br>Lengde: <b>" + Math.round(this.getLength() * 1000) + "m" + "</b>" +
                                     "<br>Høydeforskjell: <b>" + (Math.round(this.getHeightDiff() * 10) / 10) + "m" + "</b>" +
                                     "<br>Vanskelighetsgrad: <b>" + this.getLevelAsText() + "</b>" +
                                     "<br>Enveis: <b>" + (this.isBidirectional() ? "Nei" : "Ja") + "</b>" +

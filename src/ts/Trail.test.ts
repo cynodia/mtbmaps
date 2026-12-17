@@ -96,7 +96,7 @@ describe('loading', () => {
         await expect(trail.loadTrail()).resolves.toBe(trail);
 
         expect(server.requests).toEqual(['data/trails/test.gpx']);
-        expect(trail.getLength()).toBeCloseTo(0.3, 6);
+        expect(trail.getLength()).toBeCloseTo(0.3011, 6);
         expect(trail.getHeightDiff()).toBe(12.5);
         expect(trail.getAltitudes()).toEqual([40, 52.5, 45]);
         expect(trail.getDistances().map(Math.round)).toEqual([0, 101, 201]);
@@ -262,7 +262,7 @@ describe('on the main map', () => {
 
             const div = document.createElement('div');
             div.innerHTML = popup.getContent() as string;
-            expect(div.textContent).toBe('TestløypaLengde: 300mHøydeforskjell: 12.5mVanskelighetsgrad: Middles' +
+            expect(div.textContent).toBe('TestløypaLengde: 301mHøydeforskjell: 12.5mVanskelighetsgrad: Middles' +
                 'Enveis: JaFin stiKlikk på stien for mer informasjon');
         });
 
@@ -272,7 +272,7 @@ describe('on the main map', () => {
             render(trail);
             hover();
             vi.runAllTimers();
-            expect(popup.getContent()).toContain('Lengde: <b>30m</b>');
+            expect(popup.getContent()).toContain('Lengde: <b>34m</b>');
             expect(popup.getContent()).toContain('Høydeforskjell: <b>4.3m</b>');
         });
 

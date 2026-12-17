@@ -295,14 +295,14 @@ describe('the trail panel', () => {
         expect($id('entranceimg').getAttribute('src')).toBe('data/pics/nord/1.jpg');
         expect(document.querySelector<HTMLElement>('.trail-panel__photo')!.hidden).toBe(false);
         const facts = [...document.querySelectorAll('.stat-tile')].map((tile) => tile.textContent);
-        expect(facts).toEqual(['250mLengde', '12.5mHøydeforskjell', 'JaEnveis']);
+        expect(facts).toEqual(['251mLengde', '12.5mHøydeforskjell', 'JaEnveis']);
     });
 
     it('shows length and height difference without rounding errors', async () => {
         await start();
         app.openTrail(4);
         const facts = [...document.querySelectorAll('.stat-tile__value')].map((value) => value.textContent);
-        expect(facts.slice(0, 2)).toEqual(['30m', '4.3m']);
+        expect(facts.slice(0, 2)).toEqual(['34m', '4.3m']);
     });
 
     it('hides the picture and the sections a trail does not have', async () => {

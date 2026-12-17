@@ -1208,7 +1208,7 @@ export default class MtbMapApplication {
                 .append($('<div class="stat-tile__value"/>').text(value))
                 .append($('<div class="stat-tile__label"/>').text(label));
         $("#trailfacts").empty().append(
-                tile(Math.round(trail.getLength() * 10000) / 10 + "m", "Lengde"),
+                tile(Math.round(trail.getLength() * 1000) + "m", "Lengde"),
                 tile(Math.round(trail.getHeightDiff() * 10) / 10 + "m", "Høydeforskjell"),
                 tile(trail.isBidirectional() ? "Nei" : "Ja", "Enveis"));
 
