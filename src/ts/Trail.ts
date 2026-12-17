@@ -152,7 +152,11 @@ export default class Trail {
         });
     }
 
+    /** Infinity when the GPX file has not loaded. */
     distanceTo(lat: number, lng: number): number {
+        if(this.coordinates.length === 0) {
+            return Infinity;
+        }
         if(this.config.bidirectional) {
             const toStart = calcCrow(lat, lng, this.coordinates[0].lat, this.coordinates[0].lng);
             const toEnd = calcCrow(lat, lng, this.coordinates[this.coordinates.length - 1].lat, this.coordinates[this.coordinates.length - 1].lng)
