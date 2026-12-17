@@ -85,19 +85,9 @@ describe.each(trails)('$name', ({area, trail}) => {
     });
 });
 
-describe('untitled trails', () => {
-    const untitled = trails.filter(({trail}) => trail.title === null && trail.level > 0);
-    const KNOWN = 'data/trails/tungvekter/motstolen.gpx';
-
-    it('are roads and paths (level 0)', () => {
-        expect(untitled.map(({trail}) => trail.url).filter((url) => url !== KNOWN)).toEqual([]);
-    });
-
-    // DATA PROBLEM, not fixed: level 1 without a title. The trail can be neither listed nor opened on the map, but
-    // it takes part in the search for the nearest trail, which then says "Nærmeste sti: null". It needs a title or level 0.
-    it.fails('motstolen.gpx is a road or path, or has a title', () => {
-        expect(untitled.map(({trail}) => trail.url)).not.toContain(KNOWN);
-    });
+it('every trail without a title is a road or path (level 0)', () => {
+    // It can be neither listed nor opened, but above level 0 it could be named as the nearest trail.
+    expect(trails.filter(({trail}) => trail.title === null && trail.level > 0).map(({trail}) => trail.url)).toEqual([]);
 });
 
 describe.each(routes)('$name', ({area, route}) => {

@@ -911,7 +911,7 @@ const mmConfigurations: Record<string, AreaConfig> = {
             {
                 url: 'data/trails/tungvekter/motstolen.gpx',
                 title: null,
-                level: 1,
+                level: 0,
                 bidirectional: true,
                 findStartText: "",
                 infoText: "En fin kobling fra nordre ende av Lille Ribbervann opp mot stien videre tilPiltjenn.",
