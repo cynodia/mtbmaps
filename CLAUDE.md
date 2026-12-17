@@ -7,13 +7,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 npm run build-dev      # Development build with source maps
 npm run build-prod     # Production build (minified)
-npm run serve-dev      # Dev server at http://localhost:8070 with hot reload
+npm run serve-dev      # Dev server at http://localhost:8080 with hot reload
 npm run deploy-prod    # Production build + deploy via stage_and_deploy.sh
 ```
 
 The current Webpack 5 toolchain works on the project's supported Node versions without any extra manual OpenSSL workaround.
 
-There are no tests or linting configured.
+There are no unit tests or linting. `bash scripts/ui-check.sh` is the regression check: it runs the production build, serves `dist/` on 127.0.0.1:18100 and takes six headless-Chrome screenshots (desktop 1400x900 and phone 390x844; area, trail panel, `printRender`) into `.cache/ui-check/`. It exits non-zero if the build fails or a page logs a console error. Needs Chrome (`CHROME=...` overrides the binary); look at the screenshots after UI changes.
 
 ## Architecture
 
@@ -21,7 +21,7 @@ This is a **fully static** MTB trail mapping web app — no server-side logic. T
 
 ### Data flow
 
-All trail/route/area configuration lives in **`src/js/Config.js`** (a large ~4000-line file). It exports an object keyed by area name (e.g. `tungvekter`, `asbie`, `myra`). Each area entry contains:
+All trail/route/area configuration lives in **`src/js/Config.js`** (a large ~2300-line file). It exports an object keyed by area name (e.g. `tungvekter`, `asbie`, `myra`). Each area entry contains:
 - `main` — title, center coords, info text
 - `trails[]` — array of trail configs (title, GPX URL, level 1/2/3, bidirectional, images, infoText, findStartText)
 - `routes[]` — suggested tour routes with segments
@@ -32,15 +32,25 @@ All trail/route/area configuration lives in **`src/js/Config.js`** (a large ~400
 ### Class structure
 
 - **`MtbMapApplication`** — central controller. Owns both Leaflet maps, all layers, menus, and wires everything together. Instantiated as `window.application` from `app.js`.
-- **`Trail`** — loads a GPX file via jQuery AJAX, parses it, renders to the main map and/or trail detail mini-map. One instance per trail config entry.
+- **`Trail`** — loads a GPX file via jQuery AJAX, parses it, renders to the main map and/or trail panel mini-map. One instance per trail config entry.
 - **`Route`** — same GPX loading as Trail, but represents a multi-segment suggested tour with step-by-step navigation.
-- **`GeoLocator`** — wraps `navigator.geolocation`, places a marker, and calls back into `MtbMapApplication` to highlight the nearest trail.
+- **`GeoLocator`** — live location tracking state machine. `state` is `'off' | 'following' | 'tracking'`. `toggle()` (the location button): `off` → `following` (marker updates and the map follows); a user drag of the map moves `following` → `tracking` (marker updates, map stays put); `toggle()` in `tracking` → `following` again; `toggle()` in `following` → `off`. Uses `watchPosition` with high accuracy, paused while the page is hidden, and calls back into `MtbMapApplication` to highlight the nearest trail. The location button is shown on phones and tablets.
+- **`BottomSheet`** (`src/js/BottomSheet.js`) — pointer-event drag helper for the phone trail panel. Manages one element and a handle with snap points (fractions of viewport height, `[0.6, 1]`), writes the height to `--sheet-height`, adds `is-dragging` during a drag and closes the sheet when dragged far below the lowest snap.
 
 ### Two-map layout
 
 There are two Leaflet map instances:
 - **`lMap`** (`#lmap`) — the main interactive map. Tile layers (topo/satellite/heatmap) and trail polylines live here. Layer visibility is zoom-dependent: title markers shown below zoom 13, track polylines from zoom 13+, start markers from zoom 15+.
-- **`trailMap`** (`#trailmap`) — the small map inside the trail detail panel. Shows only the selected trail's polyline.
+- **`trailMap`** (`#trailmap`) — the small map inside the trail panel. Shows only the selected trail's polyline. It is re-measured and refitted by `refreshTrailPanelLayout()` (`invalidateSize`) after the panel opens or the sheet snaps, because it is sized while hidden or animating.
+
+### UI components
+
+All markup is in `index.html` (static) or built by `MtbMapApplication`; all styling is in `src/css/common.css`, with no inline `style=` attributes in markup.
+
+- **Trail panel** (`#trailwindow`) — a side panel on desktop, a draggable bottom sheet (`BottomSheet`) on phones (`max-width: 600px`). Its body is the single fragment `html/trailcontent.html`, loaded into `#trailcontent` by `src/app.js` and filled per trail by `MtbMapApplication`. Opening it adds `body.has-trail-panel` (desktop: the map controls shift left of the panel).
+- **Drawers** (area menu, trail list), **dialogs** (info/help), **toasts** (`#infopopup`, `#exportpopup`) and the **route card** (`#routewindow`) are toggled with the `is-open` class. Drawers and dialogs share one `.drawer-backdrop`; clicking it or pressing Escape dismisses the open one.
+- **Design tokens** are the CSS custom properties at the top of `src/css/common.css` (colours, `--level-1..3`, radii, shadows, spacing, font sizes, `--tap`, `--panel-width`, `--ease`, `--dur`). Use them instead of literals. Every transition must use `var(--dur)`: `prefers-reduced-motion: reduce` sets it to `0ms`, which is how motion is turned off. Touch targets are at least `--tap` (44px).
+- **Loading screen** (`#apploader`, `MtbMapApplication.hideLoader()`) — markup, `<style>` and a small guard script live inline in `index.html` so it paints before the deferred app bundle and `common.css` (injected by `style-loader`) arrive. Do not move its CSS into `common.css`. The guard removes it in print render and hides it after 15s or on a window error if the app never starts. The two `<head>` scripts (`vis.min.js`, the bundle) are `defer`.
 
 ### Tile sources
 
@@ -63,4 +73,4 @@ There are two Leaflet map instances:
 
 ### External dependencies loaded outside the bundle
 
-jQuery and `vis.js` (for 2D/3D elevation charts) are loaded as globals in `index.html` — they are not npm packages and not imported in the JS modules. `$` and `vis` are used as globals throughout the codebase.
+`vis.js` (2D/3D elevation charts) is loaded as a global from `lib/vis.min.js` by a deferred script in `index.html`; `vis` is used as a global. jQuery is an npm package, injected as `$`/`jQuery` into the bundle by webpack's `ProvidePlugin` (`webpack.config.js`) — not imported in the modules and **not** a browser global, so `window.$` does not exist (e.g. in the DevTools console).
