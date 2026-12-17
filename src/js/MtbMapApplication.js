@@ -20,7 +20,7 @@ export default class MtbMapApplication {
         this.show3d = true; /* 3D by default */
         this.mainBounds = {};
         this.areaBounds = L.latLngBounds();
-        this.geoLocator = new GeoLocator(this);
+        this.geoLocator = new GeoLocator(this, (state) => this.updateLocationButton(state));
         this.closestTrail = null;
         this.ctxMenuVisible = false;
         this.trailMenu = null;
@@ -87,8 +87,7 @@ export default class MtbMapApplication {
                 "<h2>Bruk</h2>" +
                 "Naviger deg rundt i kartet ved å dra for å flytte og klype for å zoome. Klikk på en sti for å få opp teknisk data, beskrivelse og informasjon om hvordan du finner stien.<br><br>" +
                 "Små hvite flagg markerer startpunktet på stier som er enveis.<br><br>" +
-                "Om du trykker på geo-lokasjon(\"siktet\" oppe i høyre hjørne), så vil appen vise hvor du befinner deg. For hver gang du trykker på denne knappen vil appen også beregne hva som er nærmeste sti-inngang i forhold til din posisjon." +
-                "Av hensyn til batteribruk vil posisjonen din ikke oppdateres automatisk.<br><br>" +
+                "Om du trykker på geo-lokasjon(\"siktet\" oppe i høyre hjørne), så vil appen vise hvor du befinner deg og følge posisjonen din så lenge knappen er aktiv. Drar du i kartet slutter kartet å følge deg; trykk på knappen igjen for å sentrere på nytt, og en gang til for å slå av. Første gang posisjonen blir funnet beregner appen også hva som er nærmeste sti-inngang. Av hensyn til batteribruk stopper oppdateringen når siden ikke er synlig.<br><br>" +
                 "Det er også markert interessepunkter i kartet. Disse inkluderer parkeringsmuligheter og punkter i terrenget som er sentrale eller av interesse av andre grunner.<br><br>" +
                 "Du kan veksle mellom topologikart fra <i>Statkart</i> eller sattelittbilde fra <i>ArcGIS</i>. Det er også mulig å legge på et sykkel-heatmap fra Strava - dette er ganske " +
                 "lavoppløst, men gir fremdeles en god ide om hvor det er mye aktivitet.<br>" +
@@ -109,6 +108,16 @@ export default class MtbMapApplication {
 
     setClosestTrail(trail) {
         this.closestTrail = trail;
+    }
+
+    updateLocationButton(state) {
+        const btn = this.locationButton;
+        if (!btn) {
+            return;
+        }
+        btn.classList.toggle('is-active', state === 'following');
+        btn.classList.toggle('is-tracking', state === 'tracking');
+        btn.setAttribute('aria-pressed', state === 'off' ? 'false' : 'true');
     }
 
     getMainMap() {
@@ -905,13 +914,15 @@ export default class MtbMapApplication {
                         L.DomEvent.stopPropagation(e);
                     };
                     btnDiv.appendChild(btn);
+                    return btn;
                 };
 
                 if(!mobile()) {
                     addButton('Fullskjerm', 'fa-arrows-alt', () => this.requestFullscreen(document.body));
                 }
-                if(mobile()) {
-                    addButton('Min posisjon', 'fa-crosshairs', () => this.geoLocator.mapUserLocation());
+                if(mobile({ tablet: true, featureDetect: true })) {
+                    this.locationButton = addButton('Min posisjon', 'fa-crosshairs', () => this.geoLocator.toggle());
+                    this.locationButton.setAttribute('aria-pressed', 'false');
                 }
                 addButton('Stier', 'fa-directions', () => this.openTrailMenu());
                 addButton('Meny', 'fa-bars', () => this.openContextMenu());

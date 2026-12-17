@@ -855,3 +855,13 @@ body.has-route-card .toast {
         outline-offset: -4px;
     }
 }
+
+.icon-btn.is-active {
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+}
+
+.icon-btn.is-tracking {
+    background: var(--color-surface);
+    color: var(--color-accent);
+}

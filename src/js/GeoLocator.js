@@ -1,35 +1,123 @@
+import L from 'leaflet';
 import {createMarkerIcon} from './MapDataUtils';
 
+const POSITION_OPTIONS = {enableHighAccuracy: true, timeout: 15000, maximumAge: 5000};
+
+/**
+ * Location tracking state machine, driven by taps on the location button.
+ *   off        - no watch, marker (if any) stays where it was
+ *   following  - marker and map follow every fix
+ *   tracking   - marker follows every fix, the map does not (user dragged it)
+ */
 export default class GeoLocator {
-    
-    constructor(app) {
-        this.geoId = null;
+
+    constructor(app, onStateChange) {
         this.app = app;
+        this.onStateChange = onStateChange || null;
+        this._state = 'off';
+        this.watchId = null;
         this.lastData = null;
         this.mainLocationMarker = null;
-        //this.trailLocationMarker = null;
+        this.awaitingFirstFix = false;
+        this.errorShown = false;
+        this.dragListenerAdded = false;
+        this.visibilityListenerAdded = false;
     }
 
-    mapUserLocation() {
-        if (navigator.geolocation) {
-            if(this.geoId !== null) {
-                this.app.showInfo("Oppdaterer din posisjon...", 10);
-                navigator.geolocation.clearWatch(this.geoId);
-                this.geoId = null;
-            } else {
-                this.app.showInfo("Henter din posisjon...", 10);
-            }
-            navigator.geolocation.getCurrentPosition(this.updatePosition.bind(this), this.geolocationFail.bind(this));
-        } else {
-            this.app.showInfo("Posisjondata ikke tigjengelig!", 6);
+    get state() {
+        return this._state;
+    }
+
+    setState(state) {
+        if (this._state === state) {
+            return;
+        }
+        this._state = state;
+        if (this.onStateChange) {
+            this.onStateChange(state);
         }
     }
 
+    toggle() {
+        if (this._state === 'off') {
+            if (!navigator.geolocation) {
+                this.app.showInfo("Posisjondata ikke tigjengelig!", 6);
+                return;
+            }
+            this.registerListeners();
+            this.awaitingFirstFix = true;
+            this.errorShown = false;
+            this.app.showInfo("Henter din posisjon...", 10);
+            this.setState('following');
+            this.startWatch();
+        } else if (this._state === 'tracking') {
+            this.setState('following');
+            if (this.lastData) {
+                this.app.getMainMap().panTo(this.lastData);
+            }
+        } else {
+            this.stopWatch();
+            this.setState('off');
+        }
+    }
+
+    registerListeners() {
+        if (!this.dragListenerAdded) {
+            this.dragListenerAdded = true;
+            // dragstart fires for user drags only, not for our own panTo/flyTo
+            this.app.getMainMap().on('dragstart', () => {
+                if (this._state === 'following') {
+                    this.setState('tracking');
+                }
+            });
+        }
+        if (!this.visibilityListenerAdded) {
+            this.visibilityListenerAdded = true;
+            document.addEventListener('visibilitychange', () => {
+                if (this._state === 'off') {
+                    return;
+                }
+                if (document.hidden) {
+                    this.clearWatch();
+                } else if (this.watchId === null) {
+                    this.startWatch();
+                }
+            });
+        }
+    }
+
+    startWatch() {
+        this.clearWatch();
+        this.watchId = navigator.geolocation.watchPosition(
+            this.updatePosition.bind(this), this.geolocationFail.bind(this), POSITION_OPTIONS);
+    }
+
+    clearWatch() {
+        if (this.watchId !== null) {
+            navigator.geolocation.clearWatch(this.watchId);
+            this.watchId = null;
+        }
+    }
+
+    stopWatch() {
+        this.clearWatch();
+    }
+
     geolocationFail(error) {
+        if (this._state === 'off') {
+            return;
+        }
+        if (error.code === error.PERMISSION_DENIED) {
+            this.stopWatch();
+            this.setState('off');
+            this.app.showInfo("Brukeren avslo forespørsel om posisjon.");
+            return;
+        }
+        if (this.errorShown) {
+            return;
+        }
+        this.errorShown = true;
         switch(error.code) {
-            case error.PERMISSION_DENIED:
-                this.app.showInfo("Brukeren avslo forespørsel om posisjon.");
-                break;
             case error.POSITION_UNAVAILABLE:
                 this.app.showInfo("Posisjonsinformasjon ikke tilgjengelig.");
                 break;
@@ -51,24 +139,36 @@ export default class GeoLocator {
     }
 
     updatePosition(pos) {
+        if (this._state === 'off') {
+            return; // late callback after switching off
+        }
         const {latitude, longitude} = pos.coords;
-        const hadMarker = Boolean(this.mainLocationMarker);
-        const showNearestTrail = !hadMarker || this.geoId === null;
+        const firstFix = this.awaitingFirstFix;
+        this.awaitingFirstFix = false;
         this.lastData = {lat: latitude, lng: longitude};
+        const map = this.app.getMainMap();
 
-        if(hadMarker) {
+        if (this.mainLocationMarker) {
             this.mainLocationMarker.setLatLng(this.lastData);
         } else {
             this.mainLocationMarker = L.marker(this.lastData, {
                 icon: createMarkerIcon('data/imgs/marker_you.png', [40, 40], [20, 40])
             });
-            this.mainLocationMarker.addTo(this.app.getMainMap());
+        }
+        if (!map.hasLayer(this.mainLocationMarker)) {
+            this.mainLocationMarker.addTo(map);
         }
 
-        if (showNearestTrail) {
-            this.showClosestTrailInfo(latitude, longitude, hadMarker ? "Posisjon oppdatert" : "Posisjon funnet");
+        if (firstFix) {
+            this.showClosestTrailInfo(latitude, longitude, "Posisjon funnet");
         }
 
-        this.app.getMainMap().flyTo(this.lastData);
+        if (this._state === 'following') {
+            if (firstFix) {
+                map.flyTo(this.lastData);
+            } else {
+                map.panTo(this.lastData);
+            }
+        }
     }
 }
