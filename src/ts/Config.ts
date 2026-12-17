@@ -119,7 +119,7 @@ const mmConfigurations: Record<string, AreaConfig> = {
                         stop: 542
                     },
                     {
-                        text: 'Følg [Ribbervegen] til stien deler seg og du holder til venstre mot [Rallarvegen]. Følg rallarvegen helt til topps.',
+                        text: 'Følg [Ribberveggen] til stien deler seg og du holder til venstre mot [Rallarvegen]. Følg rallarvegen helt til topps.',
                         start: 542,
                         stop: 586
                     },
@@ -144,7 +144,7 @@ const mmConfigurations: Record<string, AreaConfig> = {
                         stop: 701
                     },
                     {
-                        text: 'Ta til venstre inn mot den mindre stien når du kommer til slutten av [Kamaelen] dvs. [3-kilometeren]. Følg [3-kilometeren] ut til lysløypa og ta til høyre.',
+                        text: 'Ta til venstre inn mot den mindre stien når du kommer til slutten av [Kamelen] dvs. [3-kilometeren]. Følg [3-kilometeren] ut til lysløypa og ta til høyre.',
                         start: 701,
                         stop: 723
                     },
@@ -254,7 +254,7 @@ const mmConfigurations: Record<string, AreaConfig> = {
                 level: 2,
                 bidirectional: false,
                 findStartText: "Stien starter rett ut fra parkeringa på Dråbelia, opp ved infoskiltet.",
-                infoText: "En naturlig start på turen. Her er det rett på sak med et klatreparti opp mot første lille topp. Så bærer det utfor med mulighet for god fart! Stien går i parallell med den originale [Kjerringene] jerrevegen, og flere steder går den også via kjerrevegen.",
+                infoText: "En naturlig start på turen. Her er det rett på sak med et klatreparti opp mot første lille topp. Så bærer det utfor med mulighet for god fart! Stien går i parallell med den originale Kjerringene jerrevegen, og flere steder går den også via kjerrevegen.",
                 images: {
                     trailStart: 'tungvekter/trails/1.jpg'
                 }
@@ -514,7 +514,7 @@ const mmConfigurations: Record<string, AreaConfig> = {
             },
             {
                 url: 'data/trails/tungvekter/langemyrskauen.gpx',
-                title: 'Langemyr-skauen',
+                title: 'Langemyrskauen',
                 bidirectional: true,
                 level: 2,
                 findStartText: "",
@@ -529,7 +529,7 @@ const mmConfigurations: Record<string, AreaConfig> = {
                 bidirectional: false,
                 level: 2,
                 findStartText: "Ca midt i [Langemyrskauen] deler stien seg i to. Følg mot venstre for denne lille akstra runden.",
-                infoText: "Artig liten sti som starter med litt klarting for så å gå nedover mot nedkjøringa til [Hundremeterskogen].",
+                infoText: "Artig liten sti som starter med litt klarting for så å gå nedover mot nedkjøringa til [100-meterskogen].",
                 images: {
                     trailStart: null
                 }
@@ -858,7 +858,7 @@ const mmConfigurations: Record<string, AreaConfig> = {
                 title: 'Ribberåsen ned',
                 level: 3,
                 bidirectional: false,
-                findStartText: "Starter fra Varden på toppen av [Ribberåsen]. [Rallarvegen] og [Ribberveggen] leder begge hit.",
+                findStartText: "Starter fra Varden på toppen av Ribberåsen. [Rallarvegen] og [Ribberveggen] leder begge hit.",
                 infoText: "Downhill med masse fart! Denne tar deg ned fra Ribberåsen i løpet av kun et par hundre meter. Her er det mye røtter og stiener du skal komme deg over!",
                 images: {
                     trailStart: 'tungvekter/trails/15.jpg'
@@ -1079,7 +1079,7 @@ const mmConfigurations: Record<string, AreaConfig> = {
                         stop: 235
                     },
                     {
-                        text: 'Følg [Langekjerr] opp til [Snarvei]en som går inn til venstre og tar deg over i [Flykræsjet]. Hold til høyre opp [Flykræsjet]. Ta til venstre på grusvegen og du er tilbake på parkeringsplassen!<br><b>Takk for turen :-)</b>',
+                        text: 'Følg [Langekjerr] opp til [Snarveien] som går inn til venstre og tar deg over i [Flykræsjet]. Hold til høyre opp [Flykræsjet]. Ta til venstre på grusvegen og du er tilbake på parkeringsplassen!<br><b>Takk for turen :-)</b>',
                         start: 235,
                         stop: 269
                     }
@@ -1127,7 +1127,7 @@ const mmConfigurations: Record<string, AreaConfig> = {
                         stop: 321
                     },
                     {
-                        text: 'Etter hoppet snur du og kjører tilbake oppover [Langekjerr] 300-400m til du ser en sti inn mot venstre. Følg [Snarveien] over til [Flykjæsjet] og ta til venstre og følg stien til du er ute på grusvegen igjen.',
+                        text: 'Etter hoppet snur du og kjører tilbake oppover [Langekjerr] 300-400m til du ser en sti inn mot venstre. Følg [Snarveien] over til [Flykræsjet] og ta til venstre og følg stien til du er ute på grusvegen igjen.',
                         start: 321,
                         stop: 358
                     },
@@ -1300,7 +1300,7 @@ const mmConfigurations: Record<string, AreaConfig> = {
                 title: 'Hogstfeltet til Doppedalen',
                 level: 3,
                 bidirectional: false,
-                findStartText: "Ta deg opp til Hogstfeltet via [Krysset til Hogstfeltet]. I krysset hvor en kan kjøre opp til Hogstfelttoppen og starten på [Hogstfeltet dwonhill 1]/[Hogstfeltet dwonhill 2] følger du på rett frem. Ta også rett frem i nedste kryss([Hogstfeltet Downhill 3]).",
+                findStartText: "Ta deg opp til Hogstfeltet via [Krysset til Hogstfeltet]. I krysset hvor en kan kjøre opp til Hogstfelttoppen og starten på [Hogstfeltet downhill 1]/[Hogstfeltet downhill 2] følger du på rett frem. Ta også rett frem i nedste kryss([Hogstfeltet Downhill 3]).",
                 infoText: "En flott kobling fra hogstfeltet og ned til Doppedalen som gir mulighet for kombinasjon med mange andre stier! Denner har et crux ca 1/3 inn. Her kan en enten kjøre rett ned, finne et spor litt til høyre i ura eller velge å kjøre lengre inn til høyre, ned gjennom skauen.",
                 images: {
                     trailStart: 'asbie/IMG_20190508_200429_7875.JPG'
@@ -1344,7 +1344,7 @@ const mmConfigurations: Record<string, AreaConfig> = {
                 title: 'Gruvestien',
                 level: 2,
                 bidirectional: false,
-                findStartText: "Omtrent midt i [Vedlaget opp] går det en sti inn i skauen mot høyre om du kjører mot Stoa.",
+                findStartText: "Omtrent midt i [Opp vedlaget] går det en sti inn i skauen mot høyre om du kjører mot Stoa.",
                 infoText: "En spennende liten sti som binder sammen stien fra vedlaget over til en av stiene opp mot hogstfeltet. Her kan en se rester etter gammel gruvedrift! Mot slutten kommer et bratt klatreparti - her er det en fordel med litt fart inn!",
                 images: {
                     trailStart: 'asbie/IMG_20190508_201207_7879.JPG'
@@ -1366,7 +1366,7 @@ const mmConfigurations: Record<string, AreaConfig> = {
                 title: 'Paralellen',
                 level: 3,
                 bidirectional: true,
-                findStartText: "Kjører du [Langekjerr] ned mot Biejordene så kommer inngangen til [Paralellen] på venstre hånd ca 100 meter etter hoppet med trepallene. Stien går bratt rett opp i skråninga.",
+                findStartText: "Kjører du [Langekjerr] ned mot Biejordene så kommer inngangen til Paralellen på venstre hånd ca 100 meter etter hoppet med trepallene. Stien går bratt rett opp i skråninga.",
                 infoText: "En artig sti som er et alternativ til, den ofte sølefylte, starten på [Langekjerr]. Er mest spennende i retning nedover(mot Biejordene) - men kan fint kjøres begge veier. Kjører du mot Biejordene er det et lite dropp på toppen av første bakke med alternativ sti på venstresiden.",
                 images: {
                     trailStart: 'asbie/IMG_20190508_201753_7882.JPG'
@@ -1522,7 +1522,7 @@ const mmConfigurations: Record<string, AreaConfig> = {
                 level: 2,
                 bidirectional: true,
                 findStartText: "Fra [Krempartiet] kan du ta mot høyre 20 meter før den bratte bakken som avslutter stien ned mot [Langekjerr].",
-                infoText: "Denne stien binder sammen [Kermpartiet] og [Flykræsjet] og kan kjøres begge veger.",
+                infoText: "Denne stien binder sammen [Krempartiet] og [Flykræsjet] og kan kjøres begge veger.",
                 images: {
                     trailStart: null
                 }
@@ -1576,7 +1576,7 @@ const mmConfigurations: Record<string, AreaConfig> = {
                 title: 'Steingjerdet til tempelet',
                 bidirectional: false,
                 level: 3,
-                findStartText: "Følg [Store skogvei til steingjerdet. Ta så videre over steingjerdet.]",
+                findStartText: "Følg [Store skogvei] til steingjerdet. Ta så videre over steingjerdet.",
                 infoText: "Alternativ slutt på skogsløpypa i østkanten. En spennende nedkjøring som desverre ender i et område uten noen gode koblinger videre mot andre stier. Kjører du elektrisk så freser du bare opp igjen :-)",
                 images: {
                     trailStart: 'asbie/IMG_20190508_204311_7890.JPG'
