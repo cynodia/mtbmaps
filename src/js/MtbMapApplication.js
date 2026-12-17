@@ -382,7 +382,6 @@ export default class MtbMapApplication {
 
         this.trailMap = L.map('trailmap', {
             zoomControl: false,
-            tap: false,
             dragging: !mobile()
         });
         L.tileLayer('https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/{z}/{y}/{x}.png',
