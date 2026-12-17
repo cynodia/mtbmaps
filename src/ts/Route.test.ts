@@ -179,8 +179,7 @@ describe('on the map', () => {
         expect(route.getCurrSegmentBounds()!.isValid()).toBe(false);
     });
 
-    // BUG: the end of a segment is limited to the index of the last point, but the end is exclusive.
-    it.fails('draws the last segment to the end of the track', () => {
+    it('draws the last segment to the end of the track', () => {
         const route = loadedRoute();
         route.renderSegmentMap(2, tracks, markers);
         expect(lines()[0].getLatLngs()).toEqual(latLngs(7, 10));

@@ -198,7 +198,7 @@ export default class Route {
             weight: 4
         };
 
-        const coords = this.coordinates.slice(segment.start, Math.min(segment.stop, this.coordinates.length - 1));
+        const coords = this.coordinates.slice(segment.start, segment.stop);
         this.segmentLayer.path = L.polyline(coords, options);
         this.segmentLayer.bounds!.extend(L.latLngBounds(coords));
         this.segmentLayer.path.addTo(trackLayer);

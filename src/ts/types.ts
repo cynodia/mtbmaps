@@ -37,7 +37,7 @@ export interface TrailConfig {
     images: TrailImages;
 }
 
-/** One step of a suggested tour. start and stop are indexes into the track points of the GPX file. */
+/** One step of a suggested tour. start and stop are indexes into the track points of the GPX file; stop is exclusive. */
 export interface RouteSegment {
     /** HTML; [Trail name] becomes a link to that trail. */
     text: string;
