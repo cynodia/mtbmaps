@@ -426,31 +426,104 @@ export default class MtbMapApplication {
     }
 
     openContextMenu() {
-        if(!this.ctxMenuVisible) {
-            this.ctxMenuVisible = true;
-            this.ctxMenu.fadeIn();
-        }
+        this.closeTrailMenu();
+        this.openDrawer(this.ctxMenu, () => this.closeContextMenu());
+        this.ctxMenuVisible = true;
     }
 
     closeContextMenu() {
         if(this.ctxMenuVisible) {
             this.ctxMenuVisible = false;
-            this.ctxMenu.fadeOut();
+            this.closeDrawer(this.ctxMenu);
         }
     }
 
     openTrailMenu() {
-        if(!this.trailMenuVisible) {
-            this.trailMenuVisible = true;
-            this.trailMenu.fadeIn();
-        }
+        this.closeContextMenu();
+        this.openDrawer(this.trailMenu, () => this.closeTrailMenu());
+        this.trailMenuVisible = true;
     }
 
     closeTrailMenu() {
         if(this.trailMenuVisible) {
             this.trailMenuVisible = false;
-            this.trailMenu.fadeOut();
+            this.closeDrawer(this.trailMenu);
         }
+    }
+
+    openDrawer($drawer, onDismiss) {
+        $drawer.addClass('is-open').removeAttr('aria-hidden');
+        this.showBackdrop(onDismiss);
+        $drawer.find('.drawer__header .icon-btn').trigger('focus');
+    }
+
+    closeDrawer($drawer) {
+        $drawer.removeClass('is-open').attr('aria-hidden', 'true');
+        this.hideBackdrop();
+    }
+
+    showBackdrop(onDismiss) {
+        if(!this.backdrop) {
+            this.backdrop = $('<div class="drawer-backdrop"/>').appendTo(document.body);
+            this.backdrop.on('click', () => {
+                if(this.backdropDismiss) {
+                    this.backdropDismiss();
+                }
+            });
+            $(document).on('keydown', (ev) => {
+                if(ev.key === 'Escape' && this.backdropDismiss) {
+                    this.backdropDismiss();
+                }
+            });
+        }
+        this.backdropDismiss = onDismiss;
+        this.backdrop.addClass('is-open');
+    }
+
+    hideBackdrop() {
+        this.backdropDismiss = null;
+        if(this.backdrop) {
+            this.backdrop.removeClass('is-open');
+        }
+    }
+
+    menuRow(icon, label) {
+        const row = $('<button type="button" class="menu-row"/>');
+        if(icon) {
+            row.append($('<i class="menu-row__icon fa"/>').addClass(icon));
+        }
+        row.append($('<span class="menu-row__label"/>').text(label));
+        return row;
+    }
+
+    levelRow(level, label) {
+        const row = $('<button type="button" class="menu-row"/>');
+        row.append($('<span class="menu-row__icon pill pill--dot"/>').addClass('pill--level-' + level));
+        row.append($('<span class="menu-row__label"/>').text(label));
+        return row;
+    }
+
+    switchRow(icon, label, on) {
+        const row = this.menuRow(icon, label);
+        row.attr('role', 'switch');
+        row.append('<span class="switch"/>');
+        this.setSwitch(row, on);
+        return row;
+    }
+
+    setSwitch($row, on) {
+        $row.toggleClass('is-on', !!on);
+        $row.find('.switch').toggleClass('is-on', !!on);
+        $row.attr('aria-checked', on ? 'true' : 'false');
+    }
+
+    drawerHeader(title, onClose) {
+        const header = $('<div class="drawer__header"/>');
+        const titleEl = $('<div class="drawer__title"/>').text(title);
+        const close = $('<button type="button" class="icon-btn" aria-label="Lukk"><i class="fa fa-times"></i></button>');
+        close.on('click', onClose);
+        header.append(titleEl, close);
+        return {header, titleEl};
     }
 
     parseUserGPX(title, data) {
@@ -480,7 +553,7 @@ export default class MtbMapApplication {
     setConfiguration(key) {
         this.config = mmConfigurations[key];
         this.configName = key;
-        this.ctxHeader.html(this.config.title);
+        this.ctxHeader.text(this.config.title);
         this.ctxInfo.show();
         this.resetMainMap();
         this.updateStaticText();
@@ -491,48 +564,40 @@ export default class MtbMapApplication {
     }
 
     createContextMenu() {
-        this.ctxMenu = $('<div class="ctxMenu hasInnerScroller"/>');
-        this.ctxMenu.append('<div class="ctxMenuHeader">mtbmaps.net</div>')
-        const ctxBackBtn = $('<button class="ctxCloseBtn"><i style="cursor: pointer;" class="fa fa-times-circle"></i></button>');
-        ctxBackBtn.on('click', () => {
-            this.closeContextMenu();
-        });
-        this.ctxMenu.append(ctxBackBtn);
-        const ctxBody = $('<div class="ctxBody"/>');
+        this.ctxMenu = $('<aside class="drawer" aria-hidden="true"/>');
+        this.ctxMenu.append(this.drawerHeader('mtbmaps.net', () => this.closeContextMenu()).header);
+        const body = $('<div class="drawer__body"/>');
 
-        this.ctxHeader = $('<div class="ctxSubHeader">' + (this.config ? this.config.title : "Alle områder") + '</div>');
-        ctxBody.append(this.ctxHeader);
-        this.ctxInfo = $('<div class="ctxEntry ctxEntryFirst"><i class=\"ctxEntryIcon fa fa-info-circle\"></i> <span style="vertical-align: center;">Om området</span></div>');
+        this.ctxHeader = $('<div class="section-label"/>').text(this.config ? this.config.title : "Alle områder");
+        body.append(this.ctxHeader);
+
+        this.ctxInfo = this.menuRow('fa-info-circle', 'Om området');
         this.ctxInfo.on('click', () => {
             this.closeContextMenu();
             $('#infotext').fadeIn(500, () => {
                 $("html, body").animate({scrollTop: 0}, "slow");
             });
         });
-        ctxBody.append(this.ctxInfo);
+        body.append(this.ctxInfo);
         this.ctxInfo.hide();
 
-        const ctxReset = $('<div class="ctxEntry"><i class=\"ctxEntryIcon fa fa-home\"></i> <span style="vertical-align: center;">Tilbakestill</span></div>');
+        const ctxReset = this.menuRow('fa-home', 'Tilbakestill');
         ctxReset.on('click', () => {
             this.closeContextMenu();
             this.resetMainMap();
         });
-        ctxBody.append(ctxReset);
+        body.append(ctxReset);
 
-        this.satelliteButton = $('<div class="ctxEntry"></div>');
-        this.satelliteButton.html("<i class=\"ctxEntryIcon fa " + (this.satelliteActive ? "fa-toggle-on" : "fa-toggle-off") + "\"></i> Satellittkart");
+        this.satelliteButton = this.switchRow('fa-satellite', 'Satellittkart', this.satelliteActive);
         this.satelliteButton.on('click', this.toggleSatellite.bind(this));
-        ctxBody.append(this.satelliteButton);
+        body.append(this.satelliteButton);
 
-        this.heatmapButton = $('<div class="ctxEntry"></div>');
-        this.heatmapButton.html("<i class=\"ctxEntryIcon fa " + (this.heatmapActive ? "fa-toggle-on" : "fa-toggle-off") + "\"></i> Strava heatmap");
+        this.heatmapButton = this.switchRow('fa-fire', 'Strava heatmap', this.heatmapActive);
         this.heatmapButton.on('click', this.toggleHeatmap.bind(this));
-        ctxBody.append(this.heatmapButton);
-
+        body.append(this.heatmapButton);
 
         if(!mobile()) {
-            this.downloadButton = $('<div class="ctxEntry"></div>');
-            this.downloadButton.html('<i class="ctxEntryIcon fa fa-download"></i> Eksporter bilde');
+            this.downloadButton = this.menuRow('fa-download', 'Eksporter bilde');
             this.downloadButton.on('click', () => {
                 $('#exportpopup').html("Genererer bilde...");
                 $('#exportpopup').fadeIn(500);
@@ -547,72 +612,58 @@ export default class MtbMapApplication {
                 });
             });
 
-            ctxBody.append(this.downloadButton);
+            body.append(this.downloadButton);
         }
 
-        const ctxHelp = $('<div class="ctxEntry"><i class=\"ctxEntryIcon fa fa-question-circle\"></i> <span style="vertical-align: center;">Informasjon</span></div>');
+        const ctxHelp = this.menuRow('fa-question-circle', 'Informasjon');
         ctxHelp.on('click', () => {
             this.closeContextMenu();
             $('#helptext').fadeIn(500);
         });
-        ctxBody.append(ctxHelp);
+        body.append(ctxHelp);
 
-        ctxBody.append($('<div class="ctxSubHeader" style="padding-top: 40px;">Tilgjengelige områder</div>'));
+        body.append($('<div class="section-label section-label--spaced"/>').text('Tilgjengelige områder'));
 
-        let first = true;
         for(let key in mmConfigurations) {
             if (mmConfigurations.hasOwnProperty(key)) {
-                const entry = $('<div class="ctxEntry ' + (first ? 'ctxEntryFirst' : '') + '"><i class=\"ctxEntryIcon fa fa-map\"></i> <span style="vertical-align: center;">' + mmConfigurations[key].title + '</span></div>');
+                const entry = this.menuRow('fa-map', mmConfigurations[key].title);
                 entry.on('click', () => {
                     this.setConfiguration(key);
                     this.closeContextMenu();
                 });
-                ctxBody.append(entry);
-                first = false;
+                body.append(entry);
             }
         }
 
-        this.ctxMenu.append(ctxBody);
+        this.ctxMenu.append(body);
         this.ctxMenu.appendTo(document.body);
         this.ctxMenuVisible = false;
-        this.ctxMenu.hide();
     }
 
     createTrailMenu() {
-        this.trailMenu = $('<div class="ctxMenu hasInnerScroller"/>');
-        this.trailMenu.append('<div id="trailList" class="ctxMenuHeader">-</div>')
-        const trailBackBtn = $('<button class="ctxCloseBtn"><i style="cursor: pointer;" class="fa fa-times-circle"></i></button>');
-        trailBackBtn.on('click', () => {
-            this.closeTrailMenu();
-        });
-        this.trailMenu.append(trailBackBtn);
+        this.trailMenu = $('<aside class="drawer" aria-hidden="true"/>');
+        const h = this.drawerHeader('', () => this.closeTrailMenu());
+        h.titleEl.attr('id', 'trailList');
+        this.trailMenu.append(h.header);
 
-        const wrapper = $('<div class="scrollerWrapper"/>');
-        const content = $('<div class="scrollingContent"/>');
-
-        this.trailBody = $('<div class="ctxBody"/>');
-        content.append(this.trailBody);
-        wrapper.append(content);
-
-        this.trailMenu.append(wrapper);
+        this.trailBody = $('<div class="drawer__body"/>');
+        this.trailMenu.append(this.trailBody);
         this.trailMenu.appendTo(document.body);
         this.trailMenuVisible = false;
-        this.trailMenu.hide();
     }
 
     populateTrailMenu() {
         this.trailBody.empty();
-        let first = true;
 
         if(this.config) {
-            $('#trailList').html(this.config.title);
+            $('#trailList').text(this.config.title);
 
             if (this.config.hasOwnProperty('routes') && this.config.routes.length > 0) {
-                this.trailBody.append($('<div class="ctxSubHeader">Turforslag</div>'));
+                this.trailBody.append($('<div class="section-label"/>').text('Turforslag'));
 
                 for (let i = 0; i < this.config.routes.length; i++) {
                     const route = this.config.routes[i];
-                    const entry = $('<div class="ctxEntry ' + (first ? 'ctxEntryFirst' : '') + '"><i style="color: ' + this.levelColors[route.level] + ';" class=\"ctxEntryIcon fa fa-compass\"></i> <span style="vertical-align: center;">' + route.title + '</span></div>');
+                    const entry = this.levelRow(route.level, route.title);
                     entry.on('click', () => {
                         this.currRoute = new Route(route);
                         this.currRouteSegment = -1;
@@ -628,10 +679,9 @@ export default class MtbMapApplication {
                         $('#routewindow').fadeIn(500);
                     });
                     this.trailBody.append(entry);
-                    first = false;
                 }
             }
-            this.trailBody.append($('<div class="ctxSubHeader">Stier</div>'));
+            this.trailBody.append($('<div class="section-label section-label--spaced"/>').text('Stier'));
             let id = 0;
 
             /** Need to loop trough all configs to find IDs */
@@ -643,14 +693,13 @@ export default class MtbMapApplication {
                         continue;
                     }
 
-                    let first = true;
                     for (let i = 0; i < trails.length; i++) {
                         let trail = trails[i];
                         if (trail.level === 0 || trail.title === null) {
                             id++;
                             continue;
                         }
-                        const entry = $('<div class="ctxEntry ' + (first ? 'ctxEntryFirst' : '') + '"><i style="color: ' + this.levelColors[trail.level] + ';" class=\"ctxEntryIcon fa fa-compass\"></i> <span style="vertical-align: center;">' + trail.title + '</span></div>');
+                        const entry = this.levelRow(trail.level, trail.title);
                         const t = this.trails[id];
                         entry.on('click', () => {
                             this.closeTrailMenu();
@@ -659,21 +708,19 @@ export default class MtbMapApplication {
                         });
                         this.trailBody.append(entry);
                         id++;
-                        first = false;
                     }
                 }
             }
         } else {
-            $('#trailList').html("");
-            this.trailBody.append($('<div class="ctxSubHeader">Velg område</div>'));
+            $('#trailList').text("");
+            this.trailBody.append($('<div class="section-label"/>').text('Velg område'));
 
             for (let area in mmConfigurations) {
-                const entry = $('<div class="ctxEntry ' + (first ? 'ctxEntryFirst' : '') + '"><i class=\"ctxEntryIcon fa fa-map\"></i> <span style="vertical-align: center;">' + mmConfigurations[area].title + '</span></div>');
+                const entry = this.menuRow('fa-map', mmConfigurations[area].title);
                 entry.on('click', () => {
                     this.setConfiguration(area);
                 });
                 this.trailBody.append(entry);
-                first = false;
             }
         }
 
@@ -781,7 +828,7 @@ export default class MtbMapApplication {
             this.satelliteLayer.addTo(this.lMap);
         }
         this.satelliteActive = !this.satelliteActive;
-        this.satelliteButton.html("<i class=\"ctxEntryIcon fa " + (this.satelliteActive ? "fa-toggle-on" : "fa-toggle-off") + "\"></i> Satellittkart");
+        this.setSwitch(this.satelliteButton, this.satelliteActive);
         if(localStorage) {
             localStorage['mtbmaps.settings.showSatellite'] = this.satelliteActive;
         }
@@ -795,7 +842,7 @@ export default class MtbMapApplication {
             this.heatmapLayer.bringToFront();
         }
         this.heatmapActive = !this.heatmapActive;
-        this.heatmapButton.html("<i class=\"ctxEntryIcon fa " + (this.heatmapActive ? "fa-toggle-on" : "fa-toggle-off") + "\"></i> Strava heatmap");
+        this.setSwitch(this.heatmapButton, this.heatmapActive);
         if(localStorage) {
             localStorage['mtbmaps.settings.showHeatmap'] = this.heatmapActive;
         }
