@@ -13,6 +13,11 @@ if ! command -v node >/dev/null 2>&1; then
   export PATH="$HOME/.nvm/versions/node/v24.18.0/bin:$PATH"
 fi
 
+if ! command -v "$CHROME" >/dev/null 2>&1; then
+  echo "FAIL: Chrome binary not found: $CHROME" >&2
+  exit 1
+fi
+
 cd "$ROOT" || exit 1
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
@@ -45,10 +50,16 @@ shoot() { # name url width height
   local name="$1" url="$2" w="$3" h="$4"
   local log="$OUT/$name.log"
   rm -rf "$PROFILE"/* 2>/dev/null
-  "$CHROME" --headless=new --disable-gpu --no-first-run --user-data-dir="$PROFILE" \
+  rm -f "$OUT/$name.png"
+  timeout 60 "$CHROME" --headless=new --disable-gpu --no-first-run --user-data-dir="$PROFILE" \
     --window-size="$w,$h" --enable-logging=stderr --virtual-time-budget=15000 \
     --host-resolver-rules='MAP *.googletagmanager.com ~NOTFOUND, MAP *.google-analytics.com ~NOTFOUND' \
     --screenshot="$OUT/$name.png" "$url" >"$log" 2>&1
+  local rc=$?
+  if [ "$rc" -ne 0 ]; then
+    echo "FAIL $name: Chrome exited with status $rc" >&2
+    FAILED=1
+  fi
   if [ ! -s "$OUT/$name.png" ]; then
     echo "FAIL $name: no screenshot" >&2
     FAILED=1
