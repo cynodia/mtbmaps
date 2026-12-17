@@ -1,4 +1,6 @@
-export default {
+import type {AreaConfig} from './types';
+
+const mmConfigurations: Record<string, AreaConfig> = {
 
     'tungvekter': {
         title: 'Tungvekteren',
@@ -2300,3 +2302,5 @@ export default {
         ]
     }
 };
+
+export default mmConfigurations;
