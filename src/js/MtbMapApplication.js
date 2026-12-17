@@ -4,6 +4,7 @@ import Route from "./Route";
 import mmConfigurations from "./Config";
 import L from 'leaflet';
 import leafletImage from "leaflet-image";
+import BottomSheet from "./BottomSheet";
 import mobile from 'is-mobile';
 import {createMarkerIcon} from './MapDataUtils';
 
@@ -49,6 +50,7 @@ export default class MtbMapApplication {
             3: '#f00'
         };
 
+        this.sheet = null;
         this.updateStaticText();
         $('#closetrailinfo').click(this.closeTrailInfo.bind(this));
         $('#trail3dBtn').click(this.showTrail3d.bind(this));
@@ -116,6 +118,9 @@ export default class MtbMapApplication {
             this.currDetailTrail = null;
         }
         $("#trailwindow").removeClass('is-open');
+        if(this.sheet) {
+            this.sheet.close();
+        }
         $(document.body).removeClass('has-trail-panel');
         window.location.hash = "";
     }
@@ -130,6 +135,25 @@ export default class MtbMapApplication {
         if(panel.hasClass('is-open')) {
             this.refreshTrailPanelLayout();
             return;
+        }
+        if(window.matchMedia('(max-width: 600px)').matches) {
+            if(!this.sheet) {
+                this.sheet = new BottomSheet(panel[0], {
+                    handle: panel.find('.sheet-handle')[0],
+                    snapPoints: [0.6, 1],
+                    onSnap: (index) => {
+                        if(index < 0) {
+                            this.closeTrailInfo();
+                        } else {
+                            this.refreshTrailPanelLayout();
+                        }
+                    }
+                });
+            }
+            panel.addClass('is-sheet');
+            this.sheet.open(0);
+        } else {
+            panel.removeClass('is-sheet');
         }
         panel.addClass('is-open');
 

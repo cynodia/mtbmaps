@@ -550,6 +550,10 @@ a {
 }
 
 /* Trail panel */
+.sheet-handle {
+    display: none;
+}
+
 .trail-panel {
     position: fixed;
     top: 0;
@@ -746,5 +750,50 @@ a {
 
     .trail-panel.is-open {
         transform: translateY(0);
+    }
+
+    .trail-panel.is-sheet {
+        top: auto;
+        height: calc(var(--sheet-height) * 1px);
+        border-radius: var(--radius-l) var(--radius-l) 0 0;
+        transition: transform var(--dur) var(--ease), height var(--dur) var(--ease), visibility 0s linear var(--dur);
+    }
+
+    .trail-panel.is-sheet.is-open {
+        transition: transform var(--dur) var(--ease), height var(--dur) var(--ease), visibility 0s;
+    }
+
+    .trail-panel.is-sheet.is-dragging {
+        transition: none;
+    }
+
+    .sheet-handle {
+        position: relative;
+        flex: none;
+        display: block;
+        width: 100%;
+        height: var(--tap);
+        padding: 0;
+        border: 0;
+        background: transparent;
+        cursor: grab;
+        touch-action: none;
+    }
+
+    .sheet-handle::before {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 40px;
+        height: 4px;
+        margin: -2px 0 0 -20px;
+        border-radius: 2px;
+        background: #c3c9c5;
+    }
+
+    .sheet-handle:focus-visible {
+        outline: 2px solid var(--color-accent);
+        outline-offset: -4px;
     }
 }
