@@ -1,5 +1,7 @@
 /** Shapes of the trail configuration in Config, and the values passed between the map classes. */
 
+import type L from 'leaflet';
+
 export interface LatLng {
     lat: number;
     lng: number;
@@ -10,6 +12,9 @@ export type TrailLevel = 0 | 1 | 2 | 3;
 
 /** Line colour per trail level; levels without an entry are drawn gray. */
 export type LevelColors = Partial<Record<TrailLevel, string>>;
+
+/** What a path or marker can be added to: the mini-map or one of the main map's layer groups. */
+export type MapLayerParent = L.Map | L.LayerGroup;
 
 export interface TrailImages {
     /** Path below data/pics/, or null when there is no picture of the entrance. */

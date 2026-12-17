@@ -1,8 +1,31 @@
+import L from 'leaflet';
 import mobile from 'is-mobile';
 import {calcCrow, createMarkerIcon, parseGpxData, replaceLinks} from './MapDataUtils';
+import type {LatLng, LevelColors, MapLayerParent, TrailConfig, TrailLevel} from './types';
+
+export type TrailClickHandler = (trail: Trail) => void;
 
 export default class Trail {
-    constructor(config, levelColors, id, infoWindow) {
+    private readonly config: TrailConfig;
+    private heightDiff: number;
+    private coordinates: LatLng[];
+    private altitudes: number[];
+    private distances: number[];
+    private startMarker: L.Marker | null;
+    private stopMarker: L.Marker | null;
+    private length: number;
+    private path: L.Polyline | null;
+    private mapPath: L.Polyline | null;
+    private infoPath: L.Polyline | null;
+    private decoration: null;
+    private clickCb: TrailClickHandler | null;
+    private readonly id: number;
+    private readonly levelColors: LevelColors;
+    private bounds: L.LatLngBounds;
+    private readonly infoWindow: L.Popup;
+    private infoTimeout: number | null;
+
+    constructor(config: TrailConfig, levelColors: LevelColors, id: number, infoWindow: L.Popup) {
         this.config = config;
         this.id = id;
         this.heightDiff = 0;
@@ -18,7 +41,7 @@ export default class Trail {
         this.decoration = null;
         this.clickCb = null;
         this.levelColors = levelColors;
-        this.bounds = L.latLngBounds();
+        this.bounds = L.latLngBounds([]);
         this.infoWindow = infoWindow;
         this.infoTimeout = null;
         //this.config.title = this.config.url;
@@ -27,58 +50,58 @@ export default class Trail {
         if(config.infoText) { config.infoText = replaceLinks(config.infoText); }
     }
 
-    isBidirectional() {
+    isBidirectional(): boolean {
         return this.config.bidirectional;
     }
 
-    getId() {
+    getId(): number {
         return this.id;
     }
 
-    getInfoText() {
+    getInfoText(): string | null {
         return this.config.infoText;
     }
 
-    getFindStartText() {
+    getFindStartText(): string | null {
         return this.config.findStartText;
     }
 
-    getStartImage() {
+    getStartImage(): string | null {
         if(!this.config.images.trailStart) {
             return null;
         }
         return "data/pics/" + this.config.images.trailStart;
     }
 
-    getLevel() {
+    getLevel(): TrailLevel {
         return this.config.level;
     }
 
-    getTitle() {
+    getTitle(): string | null {
         return this.config.title;
     }
 
-    getHeightDiff() {
+    getHeightDiff(): number {
         return this.heightDiff;
     }
 
-    getCoords() {
+    getCoords(): LatLng[] {
         return this.coordinates;
     }
 
-    getAltitudes() {
+    getAltitudes(): number[] {
         return this.altitudes;
     }
 
-    getDistances() {
+    getDistances(): number[] {
         return this.distances;
     }
 
-    getLength() {
+    getLength(): number {
         return this.length;
     }
 
-    getTrailColor() {
+    getTrailColor(): string {
         if(this.config.level === 0) {
             return 'gray';
         }
@@ -86,12 +109,12 @@ export default class Trail {
             return 'black';
         }
         if(this.levelColors[this.config.level]) {
-            return this.levelColors[this.config.level];
+            return this.levelColors[this.config.level]!;
         }
         return 'gray';
     }
 
-    getLevelAsText() {
+    getLevelAsText(): string {
         switch(this.config.level) {
             case 2:
                 return 'Middles';
@@ -102,22 +125,22 @@ export default class Trail {
         }
     }
 
-    getBounds() {
+    getBounds(): L.LatLngBounds {
         return this.bounds;
     }
 
-    parseGpx(xml) {
+    parseGpx(xml: string | XMLDocument): void {
         Object.assign(this, parseGpxData(xml));
     }
 
-    loadTrail() {
+    loadTrail(): Promise<Trail> {
         return new Promise((resolve, reject) => {
             $.ajax({
                 type: "GET",
                 url: this.config.url,
                 cache: false,
                 dataType: "xml",
-                success: (xml) => {
+                success: (xml: XMLDocument) => {
                     this.parseGpx(xml);
                     resolve(this);
                 },
@@ -129,7 +152,7 @@ export default class Trail {
         });
     }
 
-    distanceTo(lat, lng) {
+    distanceTo(lat: number, lng: number): number {
         if(this.config.bidirectional) {
             const toStart = calcCrow(lat, lng, this.coordinates[0].lat, this.coordinates[0].lng);
             const toEnd = calcCrow(lat, lng, this.coordinates[this.coordinates.length - 1].lat, this.coordinates[this.coordinates.length - 1].lng)
@@ -139,23 +162,23 @@ export default class Trail {
         }
     }
 
-    pathClicked() {
+    private pathClicked(): void {
         if(this.clickCb) {
             this.clickCb(this);
         }
     }
 
-    removeFrom(layer, markerLayer) {
+    removeFrom(layer: MapLayerParent, markerLayer?: MapLayerParent): void {
         if(this.startMarker) {
             this.startMarker.removeFrom(markerLayer ? markerLayer : layer);
         }
-        this.mapPath.removeFrom(layer);
+        this.mapPath!.removeFrom(layer);
     }
 
-    displayToolTip() {
+    displayToolTip(): void {
         if(this.config.title != null) {
-            this.mapPath.unbindTooltip();
-            this.mapPath.bindTooltip(this.getTitle(),
+            this.mapPath!.unbindTooltip();
+            this.mapPath!.bindTooltip(this.config.title,
                     {
                         permanent: true,
                         direction: 'auto',
@@ -166,16 +189,16 @@ export default class Trail {
         }
     }
 
-    removeToolTip() {
+    removeToolTip(): void {
         if(this.config.title != null) {
-            this.mapPath.unbindTooltip();
+            this.mapPath!.unbindTooltip();
         }
     }
 
     /**
      * Can be re-used, will only generate objects the first time
      */
-    renderToMap(trackLayer, markerLayer, callback, userUpload) {
+    renderToMap(trackLayer: L.LayerGroup, markerLayer: L.LayerGroup, callback: TrailClickHandler, userUpload?: boolean): void {
         if(!window.printRender && this.config.bidirectional === false) {
             if (!this.startMarker) {
                 this.startMarker = L.marker(this.coordinates[0], {
@@ -194,7 +217,7 @@ export default class Trail {
         }
 
         if(!this.mapPath) {
-            const options = {
+            const options: L.PolylineOptions = {
                 color: this.getTrailColor(),
                 weight: userUpload ? 4 : (window.printRender ? 7 : 5)
             };
@@ -209,7 +232,7 @@ export default class Trail {
                 this.mapPath.on('click', this.pathClicked.bind(this));
 
                 if (!mobile()) {
-                    const displayInfoWindow = (e) => {
+                    const displayInfoWindow = (e: L.LeafletMouseEvent) => {
                         this.infoWindow.remove();
                         this.infoTimeout = setTimeout(() => {
                             this.infoTimeout = null;
@@ -245,10 +268,10 @@ export default class Trail {
     /**
      * Can be re-used, will only generate objects the first time
      */
-    renderToTrackInfo(layer, userUpload) {
+    renderToTrackInfo(layer: MapLayerParent, userUpload?: boolean): void {
 
         if(!this.infoPath) {
-            const options = {
+            const options: L.PolylineOptions = {
                 color: this.getTrailColor(),
                 weight: userUpload ? 4 : (window.printRender ? 7 : 5),
                 dashArray: "14 8"
@@ -260,7 +283,7 @@ export default class Trail {
         this.infoPath.addTo(layer);
     }
 
-    removeFromTrackInfo(layer) {
+    removeFromTrackInfo(layer: MapLayerParent): void {
         if(this.infoPath) {
             this.infoPath.removeFrom(layer);
         }

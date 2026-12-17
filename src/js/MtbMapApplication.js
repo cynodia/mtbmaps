@@ -26,6 +26,7 @@ export default class MtbMapApplication {
         this.trailMenu = null;
         this.trailMenuVisible = false;
         this.trailBody = null;
+        /** @type {import("leaflet").Map} */
         this.lMap = null;
         this.titleLayer = null;
         this.trackLayer = null;

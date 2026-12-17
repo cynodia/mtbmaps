@@ -1,7 +1,23 @@
+import L from 'leaflet';
 import {calcCrow, createMarkerIcon, parseGpxData, replaceLinks} from './MapDataUtils';
+import type {LatLng, MapLayerParent, RouteConfig, RouteSegment, TrailLevel} from './types';
 
 export default class Route {
-    constructor(config) {
+    private readonly config: RouteConfig;
+    private heightDiff: number;
+    private coordinates: LatLng[];
+    private altitudes: number[];
+    private distances: number[];
+    private startMarker: L.Marker | null;
+    private stopMarker: L.Marker | null;
+    private length: number;
+    private path: L.Polyline | null;
+    private segmentLayer: { path: L.Polyline | null; bounds: L.LatLngBounds | null };
+    private mapPath: L.Polyline | null;
+    private clickCb: ((route: Route) => void) | null;
+    private bounds: L.LatLngBounds;
+
+    constructor(config: RouteConfig) {
         this.config = config;
         this.heightDiff = 0;
         this.coordinates = [];
@@ -17,7 +33,7 @@ export default class Route {
         };
         this.mapPath = null;
         this.clickCb = null;
-        this.bounds = L.latLngBounds();
+        this.bounds = L.latLngBounds([]);
 
         if(config.description) { this.config.description = replaceLinks(this.config.description); }
         for(let i = 0; i < this.config.segments.length; i++) {
@@ -25,54 +41,54 @@ export default class Route {
         }
     }
 
-    getDescription() {
+    getDescription(): string {
         return this.config.description;
     }
 
-    getLevel() {
+    getLevel(): TrailLevel {
         return this.config.level;
     }
 
-    getCurrSegmentBounds() {
+    getCurrSegmentBounds(): L.LatLngBounds | null {
         return this.segmentLayer.bounds;
     }
 
-    getSegmentCount() {
+    getSegmentCount(): number {
         return this.config.segments.length;
     }
 
-    getSegment(idx) {
+    getSegment(idx: number): RouteSegment | null {
         if(idx >= 0 && idx < this.config.segments.length) {
             return this.config.segments[idx];
         }
         return null;
     }
 
-    getTitle() {
+    getTitle(): string {
         return this.config.title;
     }
 
-    getHeightDiff() {
+    getHeightDiff(): number {
         return this.heightDiff;
     }
 
-    getCoords() {
+    getCoords(): LatLng[] {
         return this.coordinates;
     }
 
-    getAltitudes() {
+    getAltitudes(): number[] {
         return this.altitudes;
     }
 
-    getDistances() {
+    getDistances(): number[] {
         return this.distances;
     }
 
-    getLength() {
+    getLength(): number {
         return this.length;
     }
 
-    getTrailColor() {
+    getTrailColor(): string {
         if(this.config.level === 0) {
             return 'gray';
         }
@@ -82,7 +98,7 @@ export default class Route {
         return 'gray';
     }
 
-    getLevelAsText() {
+    getLevelAsText(): string {
         switch(this.config.level) {
             case 2:
                 return 'Middles';
@@ -93,22 +109,22 @@ export default class Route {
         }
     }
 
-    getBounds() {
+    getBounds(): L.LatLngBounds {
         return this.bounds;
     }
 
-    parseGpx(xml) {
+    parseGpx(xml: string | XMLDocument): void {
         Object.assign(this, parseGpxData(xml));
     }
 
-    loadTrail() {
+    loadTrail(): Promise<Route> {
         return new Promise((resolve, reject) => {
             $.ajax({
                 type: "GET",
                 url: this.config.url,
                 cache: false,
                 dataType: "xml",
-                success: (xml) => {
+                success: (xml: XMLDocument) => {
                     this.parseGpx(xml);
                     resolve(this);
                 },
@@ -120,7 +136,7 @@ export default class Route {
         });
     }
 
-    distanceTo(lat, lng) {
+    distanceTo(lat: number, lng: number): number {
         if(this.config.bidirectional) {
             const toStart = calcCrow(lat, lng, this.coordinates[0].lat, this.coordinates[0].lng);
             const toEnd = calcCrow(lat, lng, this.coordinates[this.coordinates.length - 1].lat, this.coordinates[this.coordinates.length - 1].lng)
@@ -130,23 +146,23 @@ export default class Route {
         }
     }
 
-    pathClicked() {
+    private pathClicked(): void {
         if(this.clickCb) {
             this.clickCb(this);
         }
     }
 
-    removeFrom(layer, markerLayer) {
+    removeFrom(layer: MapLayerParent, markerLayer?: MapLayerParent): void {
         if(this.startMarker) {
             this.startMarker.removeFrom(markerLayer ? markerLayer : layer);
         }
-        this.mapPath.removeFrom(layer);
+        this.mapPath!.removeFrom(layer);
     }
 
-    displayToolTip() {
+    displayToolTip(): void {
         if(this.config.title != null) {
-            this.mapPath.unbindTooltip();
-            this.mapPath.bindTooltip(this.getTitle(),
+            this.mapPath!.unbindTooltip();
+            this.mapPath!.bindTooltip(this.config.title,
                     {
                         permanent: true,
                         direction: 'auto',
@@ -157,23 +173,23 @@ export default class Route {
         }
     }
 
-    removeToolTip() {
+    removeToolTip(): void {
         if(this.config.title != null) {
-            this.mapPath.unbindTooltip();
+            this.mapPath!.unbindTooltip();
         }
     }
 
-    removeCurrentSegment(trackLayer, markerLayer) {
+    removeCurrentSegment(trackLayer: L.LayerGroup, markerLayer: L.LayerGroup): void {
         if(this.segmentLayer.path) {
             this.segmentLayer.path.removeFrom(trackLayer);
         }
         this.segmentLayer = {
             path: null,
-            bounds: L.latLngBounds()
+            bounds: L.latLngBounds([])
         };
     }
 
-    renderSegmentMap(idx, trackLayer, markerLayer) {
+    renderSegmentMap(idx: number, trackLayer: L.LayerGroup, markerLayer: L.LayerGroup): void {
         this.removeCurrentSegment(trackLayer, markerLayer);
         const segment = this.config.segments[idx];
 
@@ -184,14 +200,14 @@ export default class Route {
 
         const coords = this.coordinates.slice(segment.start, Math.min(segment.stop, this.coordinates.length - 1));
         this.segmentLayer.path = L.polyline(coords, options);
-        this.segmentLayer.bounds.extend(coords);
+        this.segmentLayer.bounds!.extend(L.latLngBounds(coords));
         this.segmentLayer.path.addTo(trackLayer);
     }
 
     /**
      * Can be re-used, will only generate objects the first time
      */
-    renderToMap(trackLayer, markerLayer) {
+    renderToMap(trackLayer: L.LayerGroup, markerLayer: L.LayerGroup): void {
         if (!this.startMarker) {
             this.startMarker = L.marker(this.coordinates[0], {
                 icon: createMarkerIcon('data/imgs/marker_start2.png', [20, 20], [10, 10])
