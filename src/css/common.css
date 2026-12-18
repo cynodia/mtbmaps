@@ -873,6 +873,12 @@ body.is-3d #lmap .leaflet-control-attribution {
     transition: visibility 0s linear var(--dur);
 }
 
+/* MapLibre makes its open attribution visible itself: hidden with the map, out of the tab order and the way of clicks on 2D. */
+#map3d:not(.is-open) .maplibregl-ctrl {
+    visibility: hidden;
+    transition: visibility 0s linear var(--dur);
+}
+
 /* The compass is to the left of the map controls: their number differs between devices. */
 #map3d .maplibregl-ctrl-top-right {
     right: calc(var(--tap) + var(--space-3));
@@ -891,6 +897,13 @@ body.is-3d #lmap .leaflet-control-attribution {
     width: var(--tap);
     height: var(--tap);
     border-radius: 50%;
+}
+
+/* Keyboard focus on the compass as on the map buttons beside it, instead of MapLibre's thin glow. */
+#map3d .maplibregl-ctrl-group button:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    box-shadow: none;
 }
 
 @media screen and (min-width: 601px) {
@@ -926,6 +939,12 @@ body.is-3d #lmap .leaflet-control-attribution {
 .map3d-poi {
     width: 30px;
     height: 30px;
+}
+
+/* The user's position: the size of the marker in 2D (LeafletLocationMap). */
+.map3d-you {
+    width: 40px;
+    height: 40px;
 }
 
 /* The size, radius, shadow and font of .leaflet-tooltip, so that the names look as in 2D. */
