@@ -162,6 +162,7 @@ export default class MtbMapApplication {
                 "Naviger deg rundt i kartet ved å dra for å flytte og klype for å zoome. Klikk på en sti for å få opp teknisk data, beskrivelse og informasjon om hvordan du finner stien.<br><br>" +
                 "Små hvite flagg markerer startpunktet på stier som er enveis.<br><br>" +
                 "Om du trykker på geo-lokasjon(\"siktet\" oppe i høyre hjørne), så vil appen vise hvor du befinner deg og følge posisjonen din så lenge knappen er aktiv. Drar du i kartet slutter kartet å følge deg; trykk på knappen igjen for å sentrere på nytt, og en gang til for å slå av. Første gang posisjonen blir funnet beregner appen også hva som er nærmeste sti-inngang. Av hensyn til batteribruk stopper oppdateringen når siden ikke er synlig.<br><br>" +
+                "Trykker du på \"3D\"-knappen, vises kartet i 3D med terrenget i høyden. Vipp og drei kartet med to fingre (eller dra med høyre museknapp), og trykk på kompasset for å se kartet rett ovenfra med nord opp igjen.<br><br>" +
                 "Det er også markert interessepunkter i kartet. Disse inkluderer parkeringsmuligheter og punkter i terrenget som er sentrale eller av interesse av andre grunner.<br><br>" +
                 "Du kan veksle mellom topologikart fra <i>Statkart</i> eller sattelittbilde fra <i>ArcGIS</i>. Det er også mulig å legge på et sykkel-heatmap fra Strava - dette er ganske " +
                 "lavoppløst, men gir fremdeles en god ide om hvor det er mye aktivitet.<br>" +
