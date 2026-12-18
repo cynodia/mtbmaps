@@ -886,8 +886,11 @@ body {
 }
 
 /* The compass (rotate and tilt) is at the bottom centre of the map, within reach of a thumb. MapLibre has no such
-   position, so the corner it is added to is moved. It stays clear of the tour card and, on a phone, of the trail sheet. */
+   position, so the corner it is added to is moved. It stays clear of the tour card and, on a phone, of the trail sheet.
+   Fixed, as the messages and the tour card are: measured from the bottom of the window that shows. The map itself is
+   100vh tall, and on iOS Safari its bottom edge is behind the toolbar. */
 #map3d .maplibregl-ctrl-top-right {
+    position: fixed;
     top: auto;
     right: auto;
     bottom: var(--compass-bottom);
