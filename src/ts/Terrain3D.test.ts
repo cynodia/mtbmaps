@@ -1,5 +1,5 @@
-import {beforeEach, describe, expect, it, vi} from 'vitest';
-import Terrain3D, {toLeafletZoom, toMapLibreZoom} from './Terrain3D';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import Terrain3D, {RESTORE_TIMEOUT, toLeafletZoom, toMapLibreZoom} from './Terrain3D';
 import {failImages, failNextMap, maps, Marker, NavigationControl, resetMapLibre, SCREEN} from '../test/fakeMapLibre';
 import type {TrailLine} from './Terrain3DData';
 
@@ -11,7 +11,11 @@ const MYRA = {lat: 58.5, lng: 8.7};
 let container: HTMLElement;
 let terrain: Terrain3D;
 let clicked: (number | string)[];
-const handlers = {onTrailClick: (id: number) => { clicked.push(id); }, onAreaClick: (key: string) => { clicked.push(key); }};
+const handlers = {
+    onTrailClick: (id: number) => { clicked.push(id); },
+    onAreaClick: (key: string) => { clicked.push(key); },
+    onFailure: () => { clicked.push('failure'); }
+};
 const isShown = () => container.classList.contains('is-open');
 
 beforeEach(() => {
@@ -413,5 +417,196 @@ describe('markers', () => {
         expect(clicked).toEqual([3]);
         map.zoomTo(13.5);
         expect(shownMarkers()).toEqual([]);
+    });
+});
+
+describe('setRoute', () => {
+    const TOUR = [{lat: 58.48, lng: 8.79}, {lat: 58.481, lng: 8.79}, {lat: 58.482, lng: 8.79}, {lat: 58.483, lng: 8.79}];
+    const lines = (data: unknown) => features(data).map((f) => (f as unknown as {geometry: {coordinates: unknown}}).geometry.coordinates);
+
+    it('draws the tour black and its step red, as 2D does, in the zoom levels of the trails', async () => {
+        const map = await shown();
+        terrain.setRoute(TOUR, TOUR.slice(1, 3));
+        expect(lines(map.data.route)).toEqual([TOUR.map(({lat, lng}) => [lng, lat])]);
+        expect(lines(map.data['route-step'])).toEqual([[[8.79, 58.481], [8.79, 58.482]]]);
+        expect(lines(map.data['route-start'])).toEqual([[8.79, 58.48]]);
+        expect(map.getLayer('route')).toMatchObject({type: 'line', minzoom: 13, paint: {'line-color': '#000', 'line-width': 7}});
+        expect(map.getLayer('route-step')).toMatchObject({type: 'line', minzoom: 13, paint: {'line-color': '#f00', 'line-width': 4}});
+    });
+
+    it('draws the tour above the trails and below the selected trail', async () => {
+        const map = await shown();
+        const order = map.layers.map((l) => l.id);
+        expect(order.indexOf('trails')).toBeLessThan(order.indexOf('route'));
+        expect(order.indexOf('route')).toBeLessThan(order.indexOf('route-step'));
+        expect(order.indexOf('route-step')).toBeLessThan(order.indexOf('trail-selected-casing'));
+    });
+
+    it('marks the start of the tour like the start of a trail, from Leaflet zoom 16', async () => {
+        const map = await shown();
+        await Promise.resolve();
+        expect(map.getLayer('route-start')).toMatchObject({
+            type: 'symbol', source: 'route-start', minzoom: 15, layout: {'icon-image': 'trail-start'}
+        });
+    });
+
+    it('is kept until the map is there, and cleared with empty lists', async () => {
+        terrain.setRoute(TOUR, TOUR.slice(0, 2));
+        const map = await shown();
+        expect(features(map.data.route)).toHaveLength(1);
+        terrain.setRoute([], []);
+        expect([map.data.route, map.data['route-step'], map.data['route-start']].map(features)).toEqual([[], [], []]);
+    });
+
+    it('draws no step before the tour has started', async () => {
+        const map = await shown();
+        terrain.setRoute(TOUR, []);
+        expect(features(map.data['route-step'])).toEqual([]);
+    });
+});
+
+describe('as the map of GeoLocator', () => {
+    const you = () => maps[0].markers.filter((m) => (m as unknown as Marker).element.className === 'map3d-you') as unknown as Marker[];
+
+    it('shows the position with the marker of 2D, at every zoom, and moves it', async () => {
+        const map = await shown(10);
+        terrain.showPosition(MYRA);
+        expect(you()).toHaveLength(1);
+        expect(you()[0].element.getAttribute('src')).toBe('data/imgs/marker_you.png');
+        expect(you()[0].options.anchor).toBe('bottom');
+        expect(you()[0].lngLat).toEqual([8.7, 58.5]);
+        map.zoomTo(17);
+        terrain.showPosition(ARENDAL);
+        expect(you()).toHaveLength(1);
+        expect(you()[0].lngLat).toEqual([8.79, 58.48]);
+    });
+
+    it('keeps the position until the map is made', async () => {
+        terrain.showPosition(MYRA);
+        await terrain.show(ARENDAL, 14);
+        expect(you()[0].lngLat).toEqual([8.7, 58.5]);
+    });
+
+    it('removes the marker', async () => {
+        await shown();
+        terrain.showPosition(MYRA);
+        terrain.removePosition();
+        expect(you()).toEqual([]);
+        terrain.removePosition();
+    });
+
+    it('flies or eases to the position, keeping zoom, tilt and direction', async () => {
+        const map = await shown();
+        map.move({zoom: 14.5, pitch: 40, bearing: 120});
+        terrain.moveTo(MYRA, 'fly');
+        terrain.moveTo(ARENDAL, 'pan');
+        expect(map.moves).toEqual(['fly', 'ease']);
+        expect(map.flights).toEqual([{center: [8.7, 58.5]}]);
+        expect(map.camera).toEqual({center: {lng: 8.79, lat: 58.48}, zoom: 14.5, pitch: 40, bearing: 120});
+    });
+
+    it('does not move the camera while hidden or before it is made', async () => {
+        terrain.moveTo(MYRA, 'fly');
+        const map = await shown();
+        terrain.hide();
+        terrain.moveTo(MYRA, 'pan');
+        expect(map.moves).toEqual([]);
+    });
+
+    it('tells of a drag with a mouse or one finger, until told to stop', async () => {
+        const map = await shown();
+        let drags = 0;
+        const stop = terrain.onUserDrag(() => { drags++; });
+        map.fire('dragstart', undefined, new MouseEvent('mousedown'));
+        map.fire('dragstart', undefined, new TouchEvent('touchstart', {touches: [{} as Touch]}));
+        expect(drags).toBe(2);
+        stop();
+        map.fire('dragstart');
+        expect(drags).toBe(2);
+    });
+
+    it('does not take two fingers, which tilt and turn the map, for a drag', async () => {
+        const map = await shown();
+        let drags = 0;
+        terrain.onUserDrag(() => { drags++; });
+        map.fire('dragstart', undefined, new TouchEvent('touchstart', {touches: [{} as Touch, {} as Touch]}));
+        expect(drags).toBe(0);
+    });
+});
+
+describe('a lost WebGL context', () => {
+    beforeEach(() => {
+        vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('is waited for while MapLibre draws the map again', async () => {
+        const map = await shown();
+        map.fire('webglcontextlost');
+        vi.advanceTimersByTime(RESTORE_TIMEOUT - 1);
+        map.fire('webglcontextrestored');
+        vi.advanceTimersByTime(RESTORE_TIMEOUT);
+        expect(clicked).toEqual([]);
+        expect(map.removed).toBe(false);
+        expect(isShown()).toBe(true);
+    });
+
+    it('that does not come back ends the map, after telling while it still has its view', async () => {
+        const map = await shown();
+        let view: unknown = null;
+        handlers.onFailure = () => { view = terrain.getView(); clicked.push('failure'); };
+        map.fire('webglcontextlost');
+        vi.advanceTimersByTime(RESTORE_TIMEOUT);
+        expect(clicked).toEqual(['failure']);
+        expect(view).toEqual({center: {lat: 58.48, lng: 8.79}, zoom: 16});
+        expect(map.removed).toBe(true);
+        expect(isShown()).toBe(false);
+        expect(terrain.getView()).toBeNull();
+    });
+
+    it('is waited for longer while the page is hidden', async () => {
+        const map = await shown();
+        const hidden = vi.spyOn(Document.prototype, 'hidden', 'get').mockReturnValue(true);
+        map.fire('webglcontextlost');
+        vi.advanceTimersByTime(RESTORE_TIMEOUT * 3);
+        expect(clicked).toEqual([]);
+        hidden.mockReturnValue(false);
+        vi.advanceTimersByTime(RESTORE_TIMEOUT);
+        expect(map.removed).toBe(true);
+    });
+
+    it('leaves what the map was given for the next map', async () => {
+        terrain.setTrails(LINES);
+        terrain.setRoute(LINES[0].coordinates, []);
+        terrain.selectTrail(3);
+        terrain.showPosition(MYRA);
+        const first = await shown();
+        first.fire('webglcontextlost');
+        vi.advanceTimersByTime(RESTORE_TIMEOUT);
+
+        expect(await terrain.show(ARENDAL, 14)).toBe(true);
+        expect(maps).toHaveLength(2);
+        const second = maps[1];
+        second.load();
+        expect(features(second.data.trails)).toHaveLength(2);
+        expect(features(second.data.route)).toHaveLength(1);
+        expect(second.filters['trail-selected']).toEqual(['==', ['get', 'id'], 3]);
+        expect(second.markers.some((m) => (m as unknown as Marker).element.className === 'map3d-you')).toBe(true);
+    });
+});
+
+describe('data-idle', () => {
+    it('is set when the map is idle, and cleared when it moves or loads', async () => {
+        const map = await shown();
+        expect(container.dataset.idle).toBeUndefined();
+        map.fire('idle');
+        expect(container.dataset.idle).toBe('');
+        map.fire('movestart');
+        expect(container.dataset.idle).toBeUndefined();
+        map.fire('idle');
+        map.fire('dataloading');
+        expect(container.dataset.idle).toBeUndefined();
     });
 });

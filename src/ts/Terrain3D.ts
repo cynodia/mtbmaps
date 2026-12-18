@@ -13,9 +13,11 @@ import {
     allInside,
     distanceToLine,
     isInZoomRange,
+    lineToGeoJSON,
     linesToGeoJSON,
     mapLibreZoomRange,
     midpoint,
+    pointToGeoJSON,
     startsToGeoJSON,
     toLeafletZoom,
     toMapLibreZoom,
@@ -23,6 +25,7 @@ import {
     type TrailLine,
     type ZoomRule
 } from './Terrain3DData';
+import {POSITION_ICON, type LocationMap, type LocationMove} from './LocationMap';
 import type {LatLng} from './types';
 
 export {toLeafletZoom, toMapLibreZoom};
@@ -47,6 +50,11 @@ export interface Terrain3DHandlers {
     onTrailClick(id: number): void;
     /** The star of an area was clicked or tapped. */
     onAreaClick(key: string): void;
+    /**
+     * The map stopped working: the browser took its WebGL context away and did not give it back in time.
+     * Called while the map can still tell where it looked (getView); after that the map is gone, and the next show() makes a new one.
+     */
+    onFailure(): void;
 }
 
 const PITCH = 60;
@@ -59,6 +67,8 @@ const TOUCH_TOLERANCE = 22;
 const FIT_MAX_ZOOM = toMapLibreZoom(17);
 /** Points of a trail that are checked to tell whether it is in sight. */
 const SIGHT_SAMPLES = 64;
+/** How long a lost WebGL context may take to come back, while the page is visible, before the map gives up. */
+export const RESTORE_TIMEOUT = 4000;
 
 const START_ICON = 'data/imgs/marker_start2.png';
 const START_SIZE = 20;
@@ -103,7 +113,10 @@ const STYLE: StyleSpecification = {
             attribution: 'Terreng: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a>, &copy; Kartverket'
         },
         trails: {type: 'geojson', data: empty()},
-        starts: {type: 'geojson', data: empty()}
+        starts: {type: 'geojson', data: empty()},
+        route: {type: 'geojson', data: empty()},
+        'route-step': {type: 'geojson', data: empty()},
+        'route-start': {type: 'geojson', data: empty()}
     },
     layers: [
         {id: 'topo', type: 'raster', source: 'topo'},
@@ -113,6 +126,17 @@ const STYLE: StyleSpecification = {
             // Roads and paths (level 0) under the trails.
             layout: {'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['get', 'level']},
             paint: {'line-color': ['get', 'color'], 'line-width': LINE_WIDTH, 'line-dasharray': DASHES}
+        },
+        // A suggested tour, and its current step, as Route draws them in 2D: in the layer of the trails, on top.
+        {
+            id: 'route', type: 'line', source: 'route', ...zooms('trails'),
+            layout: {'line-join': 'round'},
+            paint: {'line-color': '#000', 'line-width': 7}
+        },
+        {
+            id: 'route-step', type: 'line', source: 'route-step', ...zooms('trails'),
+            layout: {'line-join': 'round'},
+            paint: {'line-color': '#f00', 'line-width': 4}
         },
         // The selected trail, whole and on top, at every zoom.
         {
@@ -146,6 +170,10 @@ async function loadMapLibre(): Promise<typeof import('maplibre-gl')> {
     return mapLibre;
 }
 
+function isMultiTouch(event: Event | undefined): boolean {
+    return typeof TouchEvent !== 'undefined' && event instanceof TouchEvent && event.touches.length > 1;
+}
+
 function coarsePointer(): boolean {
     return typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
 }
@@ -162,13 +190,16 @@ function sample<T>(points: readonly T[], count: number): T[] {
 /** HTML markers of one kind, on the map only at the zoom levels where 2D shows them. */
 interface MarkerGroup { rule: ZoomRule; markers: Marker[]; shown: boolean }
 
+/** A suggested tour: the whole of it, and the step that the route card shows. */
+interface RouteLines { tour: LatLng[]; step: LatLng[] }
+
 /**
  * The map in 3D: the topographic map draped over the terrain, in one element that covers the 2D map,
- * with the trails, their start markers and names, the stars of the areas and the points of interest.
- * All zoom levels that go in and out are Leaflet zoom levels. Data and state can be given at any time:
- * they are kept, and drawn once the map is there.
+ * with the trails, their start markers and names, the stars of the areas, the points of interest, a suggested tour
+ * and the user's position. All zoom levels that go in and out are Leaflet zoom levels. Data and state can be given
+ * at any time: they are kept, and drawn once the map is there.
  */
-export default class Terrain3D {
+export default class Terrain3D implements LocationMap {
     private readonly container: HTMLElement;
     private readonly handlers: Terrain3DHandlers;
     private mapLibre: typeof import('maplibre-gl') | null;
@@ -192,6 +223,14 @@ export default class Terrain3D {
     /** Names of trails near the camera, by trail id. */
     private readonly nameMarkers: Map<number, Marker>;
 
+    private route: RouteLines;
+    private routeChanged: boolean;
+    private position: LatLng | null;
+    private positionMarker: Marker | null;
+    private readonly dragHandlers: Set<() => void>;
+    /** Runs out when a lost WebGL context has not come back. */
+    private restoreTimer: number | null;
+
     constructor(container: HTMLElement, handlers: Terrain3DHandlers) {
         this.container = container;
         this.handlers = handlers;
@@ -210,6 +249,12 @@ export default class Terrain3D {
         this.areaMarkers = {rule: 'areaTitles', markers: [], shown: false};
         this.poiMarkers = {rule: 'pois', markers: [], shown: false};
         this.nameMarkers = new Map();
+        this.route = {tour: [], step: []};
+        this.routeChanged = false;
+        this.position = null;
+        this.positionMarker = null;
+        this.dragHandlers = new Set();
+        this.restoreTimer = null;
     }
 
     /** MapLibre needs WebGL 2. A browser can have the API and still refuse a context, so this asks for one. */
@@ -245,6 +290,7 @@ export default class Terrain3D {
         if(!this.map) {
             this.mapLibre = mapLibre;
             this.map = this.createMap(mapLibre, tilted);
+            this.updatePosition();
         } else if(this.visible) {
             this.map.flyTo(camera);
         } else {
@@ -301,6 +347,44 @@ export default class Terrain3D {
         if(line && padding && this.map && this.ready && this.visible && !this.inSight(line, padding)) {
             this.fit(this.boundsOf(line.coordinates), padding);
         }
+    }
+
+    /** A suggested tour, drawn as Route draws it in 2D; empty lists for none. The step is the part that the route card shows. */
+    setRoute(tour: readonly LatLng[], step: readonly LatLng[]): void {
+        this.route = {tour: [...tour], step: [...step]};
+        this.routeChanged = true;
+        this.update();
+    }
+
+    /** LocationMap: the marker of the user's position, as in 2D, at every zoom. */
+    showPosition(position: LatLng): void {
+        this.position = position;
+        this.updatePosition();
+    }
+
+    removePosition(): void {
+        this.position = null;
+        this.updatePosition();
+    }
+
+    /** LocationMap: keeps the zoom, the tilt and the direction that the user chose. Does nothing while the map is not shown. */
+    moveTo(position: LatLng, move: LocationMove): void {
+        if(!this.map || !this.visible) {
+            return;
+        }
+        const center: [number, number] = [position.lng, position.lat];
+        if(move === 'fly') {
+            this.map.flyTo({center});
+        } else {
+            this.map.easeTo({center});
+        }
+    }
+
+    /** LocationMap: a pan of the map by the user, with a mouse or one finger; tilting and turning it are not drags. */
+    onUserDrag(handler: () => void): () => void {
+        const listener = () => handler(); // a set keeps a handler that is given twice once
+        this.dragHandlers.add(listener);
+        return () => { this.dragHandlers.delete(listener); };
     }
 
     /** Overlays that 3D cannot show are remembered and ignored. */
@@ -368,6 +452,12 @@ export default class Terrain3D {
             this.markersChanged = false;
             this.makeMarkers();
         }
+        if(this.routeChanged) {
+            this.routeChanged = false;
+            (map.getSource('route') as GeoJSONSource).setData(lineToGeoJSON(this.route.tour));
+            (map.getSource('route-step') as GeoJSONSource).setData(lineToGeoJSON(this.route.step));
+            (map.getSource('route-start') as GeoJSONSource).setData(pointToGeoJSON(this.route.tour[0]));
+        }
         map.setFilter('trail-selected-casing', selected(this.selectedId));
         map.setFilter('trail-selected', selected(this.selectedId));
         const satellite = this.overlays.satellite;
@@ -406,6 +496,21 @@ export default class Terrain3D {
                 console.error('3D map: ' + ev.error);
             }
         });
+        // MapLibre keeps its style when the browser takes the WebGL context away, and draws it again when the context
+        // comes back. When it does not come back, the application goes back to 2D and the next show() makes a new map.
+        map.on('webglcontextlost', () => this.waitForContext());
+        map.on('webglcontextrestored', () => this.stopWaitingForContext());
+        // For scripts/ui-check.sh: data-idle is there when everything in sight has been drawn and nothing moves.
+        map.on('idle', () => { this.container.dataset.idle = ''; });
+        map.on('movestart', () => { delete this.container.dataset.idle; });
+        map.on('dataloading', () => { delete this.container.dataset.idle; });
+        // Only a pan by the user starts a drag; flyTo and easeTo do not. Two fingers tilt, turn and zoom the map,
+        // and move its centre a little while they do: that is no drag, as a pinch of the 2D map is none.
+        map.on('dragstart', (ev: {originalEvent?: Event}) => {
+            if(!isMultiTouch(ev.originalEvent)) {
+                this.dragHandlers.forEach((handler) => handler());
+            }
+        });
         map.on('zoom', () => this.showMarkersForZoom());
         map.on('moveend', () => this.updateNames());
         map.on('click', (ev: MapMouseEvent) => {
@@ -420,14 +525,95 @@ export default class Terrain3D {
         return map;
     }
 
+    private waitForContext(): void {
+        this.stopWaitingForContext();
+        this.restoreTimer = setTimeout(() => {
+            this.restoreTimer = null;
+            if(document.hidden) {
+                this.waitForContext(); // a browser gives contexts back to pages that are seen
+                return;
+            }
+            this.handlers.onFailure();
+            this.destroy();
+        }, RESTORE_TIMEOUT);
+    }
+
+    private stopWaitingForContext(): void {
+        if(this.restoreTimer !== null) {
+            clearTimeout(this.restoreTimer);
+            this.restoreTimer = null;
+        }
+    }
+
+    /** Removes the map; what it was given is kept, and drawn again by the next map. */
+    private destroy(): void {
+        this.stopWaitingForContext();
+        const map = this.map;
+        if(!map) {
+            return;
+        }
+        this.hide();
+        this.map = null;
+        this.ready = false;
+        this.linesChanged = true;
+        this.markersChanged = true;
+        this.routeChanged = true;
+        this.nameMarkers.clear();
+        this.positionMarker = null;
+        for(const group of [this.areaMarkers, this.poiMarkers]) {
+            group.markers = [];
+            group.shown = false;
+        }
+        delete this.container.dataset.idle;
+        try {
+            map.remove();
+        } catch(e) {
+            console.error('Could not remove the 3D map: ' + e);
+        }
+    }
+
+    /** The marker of the user's position follows this.position; it is made once there is a map. */
+    private updatePosition(): void {
+        const map = this.map;
+        const mapLibre = this.mapLibre;
+        if(!map || !mapLibre) {
+            return;
+        }
+        if(!this.position) {
+            this.positionMarker?.remove();
+            return;
+        }
+        if(!this.positionMarker) {
+            const icon = document.createElement('img');
+            icon.className = 'map3d-you';
+            icon.src = POSITION_ICON;
+            icon.alt = '';
+            this.positionMarker = new mapLibre.Marker({element: icon, anchor: 'bottom'});
+        }
+        this.positionMarker.setLngLat([this.position.lng, this.position.lat]).addTo(map);
+    }
+
     /** The start marker of 2D, as a symbol on the terrain; drawn once its picture has loaded. */
     private async addStartMarkers(): Promise<void> {
         const map = this.map!;
         try {
             const {data} = await map.loadImage(START_ICON);
+            if(map !== this.map) {
+                return; // removed meanwhile
+            }
             map.addImage('trail-start', data);
             map.addLayer({
                 id: 'trail-starts', type: 'symbol', source: 'starts', ...zooms('starts'),
+                layout: {
+                    'icon-image': 'trail-start',
+                    'icon-size': START_SIZE / data.width,
+                    'icon-allow-overlap': true,
+                    'icon-ignore-placement': true
+                }
+            } satisfies LayerSpecification);
+            // The start of a tour, which 2D marks as it marks the start of a trail.
+            map.addLayer({
+                id: 'route-start', type: 'symbol', source: 'route-start', ...zooms('starts'),
                 layout: {
                     'icon-image': 'trail-start',
                     'icon-size': START_SIZE / data.width,

@@ -7,7 +7,8 @@ import type {FilterSpecification, LayerSpecification, LngLatLike, MapOptions, Po
  */
 interface Camera { center: {lng: number; lat: number}; zoom: number; pitch: number; bearing: number }
 interface CameraChange { center?: LngLatLike; zoom?: number; pitch?: number; bearing?: number }
-type Handler = (event: {point: {x: number; y: number}; error?: Error; sourceId?: string}) => void;
+interface Event { point: {x: number; y: number}; error?: Error; sourceId?: string; originalEvent?: globalThis.Event }
+type Handler = (event: Event) => void;
 export interface Feature { layer: {id: string}; properties: Record<string, unknown> }
 
 /** The maps that were made, and the error that the next one throws. Cleared by resetMapLibre(). */
@@ -35,7 +36,7 @@ export const SCREEN = 1000;
 
 export class Map {
     readonly camera: Camera = {center: {lng: 0, lat: 0}, zoom: 0, pitch: 0, bearing: 0};
-    readonly moves: ('jump' | 'fly')[] = [];
+    readonly moves: ('jump' | 'fly' | 'ease')[] = [];
     readonly controls: {control: unknown; position?: string}[] = [];
     readonly handlers: Record<string, Handler[]> = {};
     readonly data: Record<string, unknown> = {};
@@ -52,6 +53,7 @@ export class Map {
     readonly queries: {box: [PointLike, PointLike]; layers: string[]}[] = [];
     private readonly canvas = document.createElement('canvas');
     loaded = false;
+    removed = false;
 
     constructor(readonly options: MapOptions) {
         if(failure) {
@@ -83,8 +85,8 @@ export class Map {
         (this.handlers[type] ??= []).push(handler);
         return this;
     }
-    fire(type: string, point = {x: 0, y: 0}): void {
-        (this.handlers[type] ?? []).forEach((handler) => handler({point}));
+    fire(type: string, point = {x: 0, y: 0}, originalEvent?: globalThis.Event): void {
+        (this.handlers[type] ?? []).forEach((handler) => handler({point, ...(originalEvent ? {originalEvent} : {})}));
     }
     fireError(error: Error, sourceId?: string): void {
         (this.handlers.error ?? []).forEach((handler) => handler({point: {x: 0, y: 0}, error, ...(sourceId ? {sourceId} : {})}));
@@ -97,6 +99,8 @@ export class Map {
     }
     jumpTo(to: CameraChange): this { this.moves.push('jump'); this.move(to); return this; }
     flyTo(to: CameraChange): this { this.moves.push('fly'); this.flights.push({...to}); this.move(to); return this; }
+    easeTo(to: CameraChange): this { this.moves.push('ease'); this.move(to); return this; }
+    remove(): void { this.removed = true; }
     /** The centre of the bounds at zoom 15, with the padding when it is absolute. */
     cameraForBounds(bounds: [[number, number], [number, number]], options: Record<string, unknown>): Record<string, unknown> {
         this.fits.push({bounds, options});
@@ -154,7 +158,9 @@ export class Marker {
         this.element = options.element;
     }
     setLngLat(lngLat: [number, number]): this { this.lngLat = lngLat; return this; }
+    /** As MapLibre: a marker that is on a map already is taken off first. */
     addTo(map: Map): this {
+        this.remove();
         this.map = map;
         map.markers.push(this);
         return this;

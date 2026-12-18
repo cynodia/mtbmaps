@@ -1,7 +1,7 @@
 import L from 'leaflet';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import MtbMapApplication from './MtbMapApplication';
-import Terrain3D from './Terrain3D';
+import Terrain3D, {RESTORE_TIMEOUT} from './Terrain3D';
 import type {AreaConfig, TrailConfig} from './types';
 import {gpx, northwards, serveGpx, settle, type GpxServer, type Point} from '../test/gpx';
 import {failNextMap, maps as maps3d, resetMapLibre} from '../test/fakeMapLibre';
@@ -1271,6 +1271,173 @@ describe('the 3D map', () => {
             await click();
             row(AREA_MENU, 'Satellittkart').click();
             expect(map.visibility).toEqual({satellite: 'none', topo: 'visible'});
+        });
+
+        describe('a suggested tour', () => {
+            type Line = {features: {geometry: {coordinates: [number, number][]}}[]};
+            const route = (source: string) => (maps3d[0].data[source] as Line).features.map((f) => f.geometry.coordinates);
+            /** The points of the tour from..to, as MapLibre has them. */
+            const tourLine = (from: number, to: number) => TOUR1.slice(from, to).map(([lat, lng]) => [lng, lat]);
+            const next = () => $id('nextroutebtn').click();
+            const previous = () => $id('prevroutebtn').click();
+            const openTour = async (title: string) => {
+                row(TRAIL_MENU, title).click();
+                await settle();
+            };
+
+            it('is drawn with its steps, and each step moves the camera to it as in 2D', async () => {
+                await start();
+                const map = await on3d();
+                await openTour('Langtur');
+                expect(route('route')).toEqual([tourLine(0, 9)]);
+                expect(route('route-step')).toEqual([]);
+                expect(last(map.fits).bounds).toEqual([[8.8, 58.5], [8.8, 58.508]]);
+
+                next();
+                expect(route('route-step')).toEqual([tourLine(0, 3)]);
+                expect(last(map.fits).bounds).toEqual([[8.8, 58.5], [8.8, 58.502]]);
+                next();
+                expect(route('route-step')).toEqual([tourLine(3, 6)]);
+                expect(last(map.fits).bounds).toEqual([[8.8, 58.503], [8.8, 58.505]]);
+                expect(last(map.moves)).toBe('fly');
+                expect(last(map.fits).options.padding).toEqual({top: 56, right: 56, bottom: 56, left: 56});
+                previous();
+                expect(route('route-step')).toEqual([tourLine(0, 3)]);
+                expect(last(map.fits).bounds).toEqual([[8.8, 58.5], [8.8, 58.502]]);
+                expect($id('routestep').textContent).toBe('1 / 3');
+            });
+
+            it('keeps the tour and its step from 2D to 3D and back', async () => {
+                await start();
+                await openTour('Langtur');
+                next();
+                next();
+                await on3d();
+                expect(route('route')).toEqual([tourLine(0, 9)]);
+                expect(route('route-step')).toEqual([tourLine(3, 6)]);
+                await click();
+                app.lMap.setZoom(15, {animate: false});
+                expect(lines('red')[0].getLatLngs()).toEqual(tourPoints(3, 6));
+                next();
+                await click();
+                expect(route('route-step')).toEqual([tourLine(6, 9)]);
+                expect($id('routestep').textContent).toBe('3 / 3');
+            });
+
+            it('is drawn with the step reached while it was loading', async () => {
+                await start();
+                await on3d();
+                server.hold = true;
+                await openTour('Langtur');
+                next();
+                server.release();
+                await settle();
+                expect(route('route-step')).toEqual([tourLine(0, 3)]);
+                expect(last(maps3d[0].fits).bounds).toEqual([[8.8, 58.5], [8.8, 58.502]]);
+            });
+
+            it('is taken off when it is closed or another one is opened', async () => {
+                await start();
+                await on3d();
+                await openTour('Langtur');
+                next();
+                await openTour('Korttur');
+                expect(route('route-step')).toEqual([]);
+                expect(route('route')).toEqual([[[8.78, 58.48], [8.781, 58.481], [8.782, 58.482]]]);
+                $id('closeroutebtn').click();
+                expect([route('route'), route('route-step'), route('route-start')]).toEqual([[], [], []]);
+            });
+        });
+
+        describe('the location', () => {
+            let fix: PositionCallback;
+            const youIn3d = () => maps3d[0].markers.filter((m) => m.element.className === 'map3d-you');
+            const youIn2d = () => layers().filter((l) => l instanceof L.Marker && (l.options.icon as L.Icon).options.iconUrl === 'data/imgs/marker_you.png');
+            const tap = () => control('Min posisjon').click();
+            const state = () => control('Min posisjon').getAttribute('aria-pressed') + (control('Min posisjon').classList.contains('is-tracking') ? ' tracking' : '');
+
+            beforeEach(() => {
+                usePhone();
+                const watchPosition = (callback: PositionCallback) => { fix = callback; return 1; };
+                Object.defineProperty(navigator, 'geolocation', {value: {watchPosition, clearWatch: () => {}}, configurable: true});
+            });
+            afterEach(() => {
+                Reflect.deleteProperty(navigator, 'geolocation');
+            });
+            const at = (latitude: number, longitude: number) => fix({coords: {latitude, longitude}} as GeolocationPosition);
+
+            it('follows in 3D, and goes along to 2D and back with its state and marker', async () => {
+                await start();
+                // Without animation: jsdom draws no frames.
+                vi.spyOn(app.lMap, 'flyTo').mockImplementation((c) => app.lMap.setView(c, app.lMap.getZoom(), {animate: false}));
+                vi.spyOn(app.lMap, 'panTo').mockImplementation((c) => app.lMap.setView(c, app.lMap.getZoom(), {animate: false}));
+                const map = await on3d();
+                tap();
+                at(58.51, 8.81);
+                expect(toast()).toContain('Nærmeste sti: Første');
+                expect(map.camera.center).toEqual({lat: 58.51, lng: 8.81});
+                expect(youIn3d()).toHaveLength(1);
+                map.fire('dragstart', undefined, new MouseEvent('mousedown'));
+                expect(state()).toBe('true tracking');
+
+                await click(); // to 2D
+                expect(state()).toBe('true tracking');
+                expect(youIn3d()).toEqual([]);
+                expect(youIn2d()).toHaveLength(1);
+                tap();
+                expect(state()).toBe('true');
+                at(58.52, 8.82);
+                expect(centre().lat).toBeCloseTo(58.52, 3); // Leaflet rounds to whole pixels
+
+                await click(); // to 3D
+                expect(youIn2d()).toEqual([]);
+                expect(youIn3d()[0].lngLat).toEqual([8.82, 58.52]);
+                at(58.53, 8.83);
+                expect(map.camera.center).toEqual({lat: 58.53, lng: 8.83});
+                expect(last(map.moves)).toBe('ease');
+                tap();
+                expect(state()).toBe('false');
+            });
+
+            it('moves to 2D when 3D cannot be loaded', async () => {
+                await start();
+                tap();
+                at(58.51, 8.81);
+                failNextMap('no WebGL');
+                await click();
+                errors.splice(0);
+                expect(youIn2d()).toHaveLength(1);
+            });
+        });
+
+        describe('when the browser takes the WebGL context away', () => {
+            it('goes on when it comes back', async () => {
+                await start();
+                const map = await on3d();
+                map.fire('webglcontextlost');
+                vi.advanceTimersByTime(1000);
+                map.fire('webglcontextrestored');
+                vi.advanceTimersByTime(10000);
+                expect(isOn()).toEqual(ON);
+            });
+
+            it('goes back to 2D at the same place with a message when it does not, and 3D can be switched on again', async () => {
+                await start();
+                const map = await on3d();
+                map.move({center: [8.75, 58.45], zoom: 13.2});
+                map.fire('webglcontextlost');
+                vi.advanceTimersByTime(RESTORE_TIMEOUT);
+                expect(isOn()).toEqual(OFF);
+                expect(toast()).toBe('Kunne ikke laste 3D-kartet. Prøv igjen senere.');
+                expect(map.removed).toBe(true);
+                expect(centre().lat).toBeCloseTo(58.45, 6);
+
+                await click();
+                expect(isOn()).toEqual(ON);
+                expect(maps3d).toHaveLength(2);
+                maps3d[1].load();
+                expect(drawn()).toHaveLength(5);
+            });
         });
 
         it('disables the heatmap switch in 3D, where the heatmap cannot be shown', async () => {

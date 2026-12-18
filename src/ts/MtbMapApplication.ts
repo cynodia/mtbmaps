@@ -5,6 +5,7 @@ import mmConfigurations from "./Config";
 import L from 'leaflet';
 import leafletImage from "leaflet-image";
 import BottomSheet from "./BottomSheet";
+import {LeafletLocationMap} from "./LocationMap";
 import Terrain3D, {type AreaMarker, type PoiMarker} from "./Terrain3D";
 import {CAMERA_MARGIN, cameraPadding, trailLines, type Padding} from "./Terrain3DData";
 import mobile from 'is-mobile';
@@ -19,6 +20,7 @@ interface FullscreenElement extends HTMLElement {
 }
 
 const LOADING_3D = "Laster 3D-kart…";
+const FAILED_3D = "Kunne ikke laste 3D-kartet. Prøv igjen senere.";
 /** Heights of the bottom sheet of the trail panel on a phone, as fractions of the screen. */
 const SHEET_SNAPS = [0.6, 1];
 
@@ -52,6 +54,8 @@ export default class MtbMapApplication {
 
     /* Set by initMap() */
     lMap!: L.Map;
+    /** The 2D map, as GeoLocator uses it. */
+    private locationMap!: LeafletLocationMap;
     private trailMap!: L.Map;
     private titleLayer!: L.FeatureGroup;
     private trackLayer!: L.FeatureGroup;
@@ -111,7 +115,13 @@ export default class MtbMapApplication {
         this.startIn3d = startIn3d;
         this.terrain = new Terrain3D($('#map3d')[0], {
             onTrailClick: (id) => this.openTrail(id),
-            onAreaClick: (key) => this.setConfiguration(key)
+            onAreaClick: (key) => this.setConfiguration(key),
+            onFailure: () => {
+                if(this.terrainActive) {
+                    this.hideTerrain();
+                    this.showInfo(FAILED_3D, 6);
+                }
+            }
         });
         this.terrainActive = false;
         this.terrainTrailsChanged = true;
@@ -376,6 +386,9 @@ export default class MtbMapApplication {
             attribution: 'Tiles &copy; Strava'
         });
 
+        this.locationMap = new LeafletLocationMap(this.lMap);
+        this.geoLocator.setMap(this.locationMap);
+
         this.trackLayer = new L.FeatureGroup();
         this.titleLayer = new L.FeatureGroup();
         this.markerLayer = new L.FeatureGroup();
@@ -588,6 +601,7 @@ export default class MtbMapApplication {
             if(this.currRoute) {
                 this.currRoute.removeFrom(this.trackLayer, this.markerLayer);
                 this.currRoute.removeCurrentSegment(this.trackLayer, this.markerLayer);
+                this.terrain.setRoute([], []);
                 $('#routewindow').removeClass('is-open');
                 $(document.body).removeClass('has-route-card');
                 this.currRoute = null;
@@ -602,8 +616,7 @@ export default class MtbMapApplication {
                 if(segment) {
                     this.currRouteSegment--;
                     $('#routeinfo').html(segment.text);
-                    this.currRoute.renderSegmentMap(this.currRouteSegment, this.trackLayer, this.markerLayer);
-                    this.flyToIfValid(this.currRoute.getCurrSegmentBounds());
+                    this.showRouteStep(this.currRoute);
                     this.updateRouteStep();
                 }
             }
@@ -614,13 +627,19 @@ export default class MtbMapApplication {
                 if(segment) {
                     this.currRouteSegment++;
                     $('#routeinfo').html(segment.text);
-                    this.currRoute.renderSegmentMap(this.currRouteSegment, this.trackLayer, this.markerLayer);
-                    this.flyToIfValid(this.currRoute.getCurrSegmentBounds());
+                    this.showRouteStep(this.currRoute);
                     this.updateRouteStep();
                 }
             }
         });
 
+    }
+
+    /** Draws the current step of the tour on both maps, and moves the map that is shown to it, as the route card's arrows do. */
+    private showRouteStep(route: Route): void {
+        route.renderSegmentMap(this.currRouteSegment, this.trackLayer, this.markerLayer);
+        this.terrain.setRoute(route.getCoords(), route.getSegmentCoords(this.currRouteSegment));
+        this.flyToIfValid(route.getCurrSegmentBounds());
     }
 
     getClosestTrailStart(lat: number, lng: number): Trail | null {
@@ -681,6 +700,7 @@ export default class MtbMapApplication {
     /** Covers the 2D map with the 3D map of the same place. */
     private showTerrain(): void {
         this.setTerrainActive(true);
+        this.geoLocator.setMap(this.terrain);
         this.giveTerrainTrails();
         this.terrain.setMarkers(...this.terrainMarkers());
         this.terrain.setOverlay('satellite', this.satelliteActive);
@@ -702,7 +722,7 @@ export default class MtbMapApplication {
             if(this.terrainActive) {
                 console.error('Could not show the 3D map: ' + e);
                 this.hideTerrain();
-                this.showInfo("Kunne ikke laste 3D-kartet. Prøv igjen senere.", 6);
+                this.showInfo(FAILED_3D, 6);
             }
         }
     }
@@ -712,6 +732,7 @@ export default class MtbMapApplication {
         const view = this.terrain.getView();
         this.terrain.hide();
         this.setTerrainActive(false);
+        this.geoLocator.setMap(this.locationMap);
         this.hideLoading3d();
         document.body.classList.remove('is-3d');
         if(view) {
@@ -1021,6 +1042,7 @@ export default class MtbMapApplication {
                         if(this.currRoute) {
                             this.currRoute.removeFrom(this.trackLayer, this.markerLayer);
                             this.currRoute.removeCurrentSegment(this.trackLayer, this.markerLayer);
+                            this.terrain.setRoute([], []);
                         }
                         const currRoute = new Route(route);
                         this.currRoute = currRoute;
@@ -1033,9 +1055,9 @@ export default class MtbMapApplication {
                             }
                             currRoute.renderToMap(this.trackLayer, this.markerLayer);
                             if(this.currRouteSegment >= 0) { // the tour was started while loading
-                                currRoute.renderSegmentMap(this.currRouteSegment, this.trackLayer, this.markerLayer);
-                                this.flyToIfValid(currRoute.getCurrSegmentBounds());
+                                this.showRouteStep(currRoute);
                             } else {
+                                this.terrain.setRoute(currRoute.getCoords(), []);
                                 this.flyToIfValid(currRoute.getBounds());
                             }
                         }, () => {

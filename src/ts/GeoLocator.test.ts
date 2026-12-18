@@ -1,9 +1,14 @@
 import L from 'leaflet';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import GeoLocator, {type GeoLocatorState} from './GeoLocator';
-import type MtbMapApplication from './MtbMapApplication';
+import {LeafletLocationMap} from './LocationMap';
+import Terrain3D from './Terrain3D';
 import type Trail from './Trail';
 import FakeMap from '../test/FakeMap';
+import {maps as maps3d, Marker as Marker3d, resetMapLibre} from '../test/fakeMapLibre';
+
+// MapLibre needs WebGL.
+vi.mock('maplibre-gl', () => import('../test/fakeMapLibre'));
 
 const DENIED = 1, UNAVAILABLE = 2, TIMEOUT = 3;
 
@@ -48,10 +53,6 @@ class FakeApp {
     closestTrail: Trail | null | undefined;
     askedFor: [number, number] | undefined;
 
-    getMainMap(): L.Map {
-        return this.map.asMap();
-    }
-
     showInfo(message: string): void {
         this.messages.push(message);
     }
@@ -89,7 +90,8 @@ beforeEach(() => {
     geo = new FakeGeolocation();
     setGeolocation(geo);
     states = [];
-    locator = new GeoLocator(app as unknown as MtbMapApplication, (state) => states.push(state));
+    locator = new GeoLocator(app, (state) => states.push(state));
+    locator.setMap(new LeafletLocationMap(app.map.asMap()));
 });
 
 afterEach(() => {
@@ -150,7 +152,7 @@ describe('taps on the location button', () => {
     });
 
     it('works without a state callback', () => {
-        const silent = new GeoLocator(app as unknown as MtbMapApplication);
+        const silent = new GeoLocator(app);
         silent.toggle();
         expect(silent.state).toBe('following');
         silent.toggle();
@@ -343,5 +345,170 @@ describe('errors', () => {
         geo.fail(TIMEOUT);
         geo.fix(58.1, 8.1);
         expect(app.map.center).toEqual(L.latLng(58.1, 8.1));
+    });
+});
+
+describe('on the 3D map', () => {
+    const ARENDAL = {lat: 58.48, lng: 8.79};
+    let terrain: Terrain3D;
+    let map3d: (typeof maps3d)[number];
+    const you = () => map3d.markers.filter((m) => (m as unknown as Marker3d).element.className === 'map3d-you') as unknown as Marker3d[];
+    const drag3d = (fingers = 1) => map3d.fire('dragstart', undefined,
+        new TouchEvent('touchstart', {touches: new Array(fingers).fill({}) as Touch[]}));
+
+    beforeEach(async () => {
+        resetMapLibre();
+        terrain = new Terrain3D(document.createElement('div'), {onTrailClick() {}, onAreaClick() {}, onFailure() {}});
+        await terrain.show(ARENDAL, 15);
+        map3d = maps3d[0];
+        map3d.load();
+        map3d.move({pitch: 45, bearing: 30, zoom: 15.5});
+        locator.setMap(terrain);
+    });
+
+    it('goes through the tap cycle, with one watch, as in 2D', () => {
+        locator.toggle();
+        expect(locator.state).toBe('following');
+        geo.fix(58.1, 8.1);
+        drag3d();
+        expect(locator.state).toBe('tracking');
+        locator.toggle();
+        expect(locator.state).toBe('following');
+        locator.toggle();
+        expect(locator.state).toBe('off');
+        expect(states).toEqual(['following', 'tracking', 'following', 'off']);
+        expect(geo.started).toBe(1);
+        expect(geo.watches.size).toBe(0);
+    });
+
+    it('flies to the first fix and eases to the next, keeping the pitch, the direction and the zoom of the user', () => {
+        locator.toggle();
+        geo.fix(58.1, 8.1);
+        geo.fix(58.2, 8.2);
+        expect(map3d.moves).toEqual(['fly', 'ease']);
+        expect(map3d.camera).toEqual({center: {lat: 58.2, lng: 8.2}, zoom: 15.5, pitch: 45, bearing: 30});
+        expect(you()).toHaveLength(1);
+        expect(you()[0].lngLat).toEqual([8.2, 58.2]);
+        expect(app.map.layers.size).toBe(0);
+    });
+
+    it('stops following on a drag with one finger, not on a tilt or turn with two', () => {
+        locator.toggle();
+        geo.fix(58.1, 8.1);
+        drag3d(2);
+        expect(locator.state).toBe('following');
+        drag3d(1);
+        expect(locator.state).toBe('tracking');
+        geo.fix(58.2, 8.2);
+        expect(you()[0].lngLat).toEqual([8.2, 58.2]);
+        expect(map3d.camera.center).toEqual({lat: 58.1, lng: 8.1});
+    });
+
+    it('eases back to the last position on a tap in tracking', () => {
+        locator.toggle();
+        geo.fix(58.1, 8.1);
+        drag3d();
+        geo.fix(58.2, 8.2);
+        locator.toggle();
+        expect(map3d.moves).toEqual(['fly', 'ease']);
+        expect(map3d.camera.center).toEqual({lat: 58.2, lng: 8.2});
+    });
+
+    it('names the nearest trail on the first fix', () => {
+        locator.toggle();
+        geo.fix(58.1, 8.1);
+        expect(app.closestTrail).toBe(app.nearest);
+        expect(app.messages[1]).toContain('Nærmeste sti: <b>Flatan</b>');
+    });
+
+    it('pauses while the page is hidden', () => {
+        locator.toggle();
+        setHidden(true);
+        expect(geo.watches.size).toBe(0);
+        setHidden(false);
+        expect(geo.watches.size).toBe(1);
+        expect(locator.state).toBe('following');
+    });
+
+    it('goes to off when the user denies access', () => {
+        locator.toggle();
+        drag3d();
+        geo.fail(DENIED);
+        expect(locator.state).toBe('off');
+        expect(geo.watches.size).toBe(0);
+    });
+
+    it('ignores drags of the 2D map, which is not shown', () => {
+        locator.toggle();
+        dragMap();
+        expect(locator.state).toBe('following');
+    });
+});
+
+describe('switching between 2D and 3D', () => {
+    let terrain: Terrain3D;
+    let map3d: (typeof maps3d)[number];
+    let map2d: LeafletLocationMap;
+    const you3d = () => map3d.markers.filter((m) => (m as unknown as Marker3d).element.className === 'map3d-you') as unknown as Marker3d[];
+
+    beforeEach(async () => {
+        resetMapLibre();
+        map2d = new LeafletLocationMap(app.map.asMap());
+        locator.setMap(map2d);
+        terrain = new Terrain3D(document.createElement('div'), {onTrailClick() {}, onAreaClick() {}, onFailure() {}});
+        await terrain.show({lat: 58.48, lng: 8.79}, 15);
+        map3d = maps3d[0];
+    });
+
+    it('keeps the state and moves the marker to the other map, and back', () => {
+        locator.toggle();
+        geo.fix(58.1, 8.1);
+        dragMap();
+        locator.setMap(terrain);
+        expect(locator.state).toBe('tracking');
+        expect(app.map.layers.size).toBe(0);
+        expect(you3d()[0].lngLat).toEqual([8.1, 58.1]);
+
+        locator.toggle();
+        expect(locator.state).toBe('following');
+        geo.fix(58.2, 8.2);
+        expect(map3d.camera.center).toEqual({lat: 58.2, lng: 8.2});
+
+        locator.setMap(map2d);
+        expect(locator.state).toBe('following');
+        expect(you3d()).toEqual([]);
+        expect(marker()!.getLatLng()).toEqual(L.latLng(58.2, 8.2));
+        geo.fix(58.3, 8.3);
+        expect(app.map.center).toEqual(L.latLng(58.3, 8.3));
+        expect(map3d.camera.center).toEqual({lat: 58.2, lng: 8.2});
+        expect(geo.started).toBe(1);
+    });
+
+    it('listens to drags of the map that is shown only', () => {
+        locator.toggle();
+        locator.setMap(terrain);
+        dragMap();
+        expect(locator.state).toBe('following');
+        locator.setMap(map2d);
+        map3d.fire('dragstart');
+        expect(locator.state).toBe('following');
+        dragMap();
+        expect(locator.state).toBe('tracking');
+    });
+
+    it('takes the marker along after switching off, as it stays on the map', () => {
+        locator.toggle();
+        geo.fix(58.1, 8.1);
+        locator.toggle();
+        locator.setMap(terrain);
+        expect(you3d()).toHaveLength(1);
+    });
+
+    it('puts no marker on the other map before the first fix', () => {
+        locator.toggle();
+        locator.setMap(terrain);
+        expect(you3d()).toEqual([]);
+        locator.setMap(terrain);
+        expect(locator.state).toBe('following');
     });
 });

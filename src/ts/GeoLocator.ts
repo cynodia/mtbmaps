@@ -1,45 +1,77 @@
-import L from 'leaflet';
-import {createMarkerIcon} from './MapDataUtils';
-import type MtbMapApplication from './MtbMapApplication';
+import type {LocationMap} from './LocationMap';
+import type Trail from './Trail';
 import type {LatLng} from './types';
 
 export type GeoLocatorState = 'off' | 'following' | 'tracking';
 
 const POSITION_OPTIONS: PositionOptions = {enableHighAccuracy: true, timeout: 15000, maximumAge: 5000};
 
+/** What GeoLocator needs of the application: messages and the nearest trail. */
+export interface LocatorHost {
+    showInfo(message: string, timeout?: number): void;
+    getClosestTrailStart(lat: number, lng: number): Trail | null;
+    setClosestTrail(trail: Trail | null): void;
+}
+
 /**
  * Location tracking state machine, driven by taps on the location button.
  *   off        - no watch, marker (if any) stays where it was
  *   following  - marker and map follow every fix
  *   tracking   - marker follows every fix, the map does not (user dragged it)
+ * It works on one map at a time, the 2D or the 3D one (setMap); the state and the marker go along to the other map.
  */
 export default class GeoLocator {
-    private readonly app: MtbMapApplication;
+    private readonly app: LocatorHost;
     private readonly onStateChange: ((state: GeoLocatorState) => void) | null;
     private _state: GeoLocatorState;
     private watchId: number | null;
     private lastData: LatLng | null;
-    private mainLocationMarker: L.Marker | null;
+    private map: LocationMap | null;
+    private stopDragListener: (() => void) | null;
+    /** The marker is on the map: from the first fix on, also after switching off. */
+    private markerShown: boolean;
     private awaitingFirstFix: boolean;
     private errorShown: boolean;
-    private dragListenerAdded: boolean;
     private visibilityListenerAdded: boolean;
 
-    constructor(app: MtbMapApplication, onStateChange?: (state: GeoLocatorState) => void) {
+    constructor(app: LocatorHost, onStateChange?: (state: GeoLocatorState) => void) {
         this.app = app;
         this.onStateChange = onStateChange || null;
         this._state = 'off';
         this.watchId = null;
         this.lastData = null;
-        this.mainLocationMarker = null;
+        this.map = null;
+        this.stopDragListener = null;
+        this.markerShown = false;
         this.awaitingFirstFix = false;
         this.errorShown = false;
-        this.dragListenerAdded = false;
         this.visibilityListenerAdded = false;
     }
 
     get state(): GeoLocatorState {
         return this._state;
+    }
+
+    /** The map that is shown. The marker moves over to it; a drag of the user on it moves following to tracking. */
+    setMap(map: LocationMap): void {
+        if (map === this.map) {
+            return;
+        }
+        if (this.stopDragListener) {
+            this.stopDragListener();
+        }
+        if (this.map && this.markerShown) {
+            this.map.removePosition();
+        }
+        this.map = map;
+        this.stopDragListener = map.onUserDrag(() => {
+            if (this._state === 'following') {
+                this.setState('tracking');
+            }
+        });
+        if (this.markerShown && this.lastData) {
+            map.showPosition(this.lastData);
+        }
     }
 
     private setState(state: GeoLocatorState): void {
@@ -67,7 +99,7 @@ export default class GeoLocator {
         } else if (this._state === 'tracking') {
             this.setState('following');
             if (this.lastData) {
-                this.app.getMainMap().panTo(this.lastData);
+                this.map?.moveTo(this.lastData, 'pan');
             }
         } else {
             this.stopWatch();
@@ -76,15 +108,6 @@ export default class GeoLocator {
     }
 
     private registerListeners(): void {
-        if (!this.dragListenerAdded) {
-            this.dragListenerAdded = true;
-            // dragstart fires for user drags only, not for our own panTo/flyTo
-            this.app.getMainMap().on('dragstart', () => {
-                if (this._state === 'following') {
-                    this.setState('tracking');
-                }
-            });
-        }
         if (!this.visibilityListenerAdded) {
             this.visibilityListenerAdded = true;
             document.addEventListener('visibilitychange', () => {
@@ -160,29 +183,16 @@ export default class GeoLocator {
         const firstFix = this.awaitingFirstFix;
         this.awaitingFirstFix = false;
         this.lastData = {lat: latitude, lng: longitude};
-        const map = this.app.getMainMap();
-
-        if (this.mainLocationMarker) {
-            this.mainLocationMarker.setLatLng(this.lastData);
-        } else {
-            this.mainLocationMarker = L.marker(this.lastData, {
-                icon: createMarkerIcon('data/imgs/marker_you.png', [40, 40], [20, 40])
-            });
-        }
-        if (!map.hasLayer(this.mainLocationMarker)) {
-            this.mainLocationMarker.addTo(map);
-        }
+        const map = this.map;
+        this.markerShown = true;
+        map?.showPosition(this.lastData);
 
         if (firstFix) {
             this.showClosestTrailInfo(latitude, longitude, "Posisjon funnet");
         }
 
         if (this._state === 'following') {
-            if (firstFix) {
-                map.flyTo(this.lastData);
-            } else {
-                map.panTo(this.lastData);
-            }
+            map?.moveTo(this.lastData, firstFix ? 'fly' : 'pan');
         }
     }
 }

@@ -64,6 +64,12 @@ export default class Route {
         return null;
     }
 
+    /** The points of a step of the tour; none while the GPX file has not loaded or for a step that does not exist. */
+    getSegmentCoords(idx: number): LatLng[] {
+        const segment = this.getSegment(idx);
+        return segment ? this.coordinates.slice(segment.start, segment.stop) : [];
+    }
+
     getTitle(): string {
         return this.config.title;
     }
@@ -191,14 +197,13 @@ export default class Route {
 
     renderSegmentMap(idx: number, trackLayer: L.LayerGroup, markerLayer: L.LayerGroup): void {
         this.removeCurrentSegment(trackLayer, markerLayer);
-        const segment = this.config.segments[idx];
 
         const options = {
             color: 'red',
             weight: 4
         };
 
-        const coords = this.coordinates.slice(segment.start, segment.stop);
+        const coords = this.getSegmentCoords(idx);
         this.segmentLayer.path = L.polyline(coords, options);
         this.segmentLayer.bounds!.extend(L.latLngBounds(coords));
         this.segmentLayer.path.addTo(trackLayer);

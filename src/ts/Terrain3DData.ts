@@ -91,6 +91,26 @@ export function startsToGeoJSON(lines: readonly TrailLine[]): FeatureCollection<
     };
 }
 
+/** One line, such as a suggested tour or one step of it; no feature with fewer than two points, which make no line. */
+export function lineToGeoJSON(coordinates: readonly LatLng[]): FeatureCollection<LineString> {
+    return {
+        type: 'FeatureCollection',
+        features: coordinates.length < 2 ? [] : [{
+            type: 'Feature',
+            geometry: {type: 'LineString', coordinates: coordinates.map(position)},
+            properties: {}
+        }]
+    };
+}
+
+/** One point, such as the start of a tour; no feature without one. */
+export function pointToGeoJSON(point: LatLng | undefined): FeatureCollection<Point> {
+    return {
+        type: 'FeatureCollection',
+        features: point ? [{type: 'Feature', geometry: {type: 'Point', coordinates: position(point)}, properties: {}}] : []
+    };
+}
+
 /** The point halfway along the line, where Leaflet puts the name of a trail. */
 export function midpoint(coordinates: readonly LatLng[]): LatLng {
     if(coordinates.length < 2) {
