@@ -2,17 +2,17 @@ import type {IControl, Map as MapLibreMap} from 'maplibre-gl';
 
 /** Degrees the map turns for each pixel the compass is dragged sideways. Negative turns the other way. */
 const BEARING_PER_PIXEL = 0.8;
-/** Degrees the map tilts for each pixel the compass is dragged down. Negative tilts the other way. */
-const PITCH_PER_PIXEL = 0.5;
+/** Degrees the map tilts for each pixel the compass is dragged down. Negative: dragging up tilts it more. */
+const PITCH_PER_PIXEL = -0.5;
 /** A press that moves less than this many pixels is a click. */
 const CLICK_TOLERANCE = 3;
 
 const TITLE = 'Dra for å rotere og vippe kartet, klikk for å vende mot nord';
 
 /**
- * How far the camera turns and tilts for a drag of the compass, in degrees. The map follows the hand: dragging to
- * the right moves what is in front of the camera to the right, and dragging down brings the horizon down into view.
- * This is the opposite of the compass of MapLibre's NavigationControl.
+ * How far the camera turns and tilts for a drag of the compass, in degrees. Dragging to the right moves what is in
+ * front of the camera to the right, whatever part of the compass is held; dragging up tilts the map more, towards
+ * the horizon, and dragging down brings it back towards straight above.
  */
 export function compassDrag(dx: number, dy: number): {bearing: number; pitch: number} {
     return {bearing: dx * BEARING_PER_PIXEL, pitch: dy * PITCH_PER_PIXEL};
@@ -21,7 +21,7 @@ export function compassDrag(dx: number, dy: number): {bearing: number; pitch: nu
 /**
  * The compass of the 3D map: drag it to turn and tilt the map, click it to face north from straight above. It has
  * the markup and classes of the compass of MapLibre's NavigationControl, so it looks the same, and exists because
- * the direction of that one cannot be chosen.
+ * the directions of that one cannot be chosen.
  */
 export default class Compass3D implements IControl {
 

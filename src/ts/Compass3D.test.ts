@@ -29,10 +29,10 @@ function pointer(type: string, x: number, y: number, button = 0): PointerEvent {
 }
 
 describe('compassDrag', () => {
-    it('turns the map with the hand: right is a larger bearing, down is more tilt', () => {
-        expect(compassDrag(10, 0)).toEqual({bearing: 8, pitch: 0});
-        expect(compassDrag(0, 10)).toEqual({bearing: 0, pitch: 5});
-        expect(compassDrag(-10, -10)).toEqual({bearing: -8, pitch: -5});
+    it('gives a larger bearing to the right and more tilt upwards', () => {
+        expect(compassDrag(10, -10)).toEqual({bearing: 8, pitch: 5});
+        expect(compassDrag(20, -4)).toEqual({bearing: 16, pitch: 2});
+        expect(compassDrag(-10, 10)).toEqual({bearing: -8, pitch: -5});
     });
 });
 
@@ -58,11 +58,11 @@ describe('Compass3D', () => {
         expect(button.getAttribute('aria-label')).toBe(button.title);
     });
 
-    it('tilts more when dragged down and less when dragged up', () => {
+    it('tilts more when dragged up and less when dragged down', () => {
         button.dispatchEvent(pointer('pointerdown', 100, 100));
-        button.dispatchEvent(pointer('pointermove', 100, 120));
-        expect(map.pitch).toBe(70);
         button.dispatchEvent(pointer('pointermove', 100, 80));
+        expect(map.pitch).toBe(70);
+        button.dispatchEvent(pointer('pointermove', 100, 120));
         expect(map.pitch).toBe(50);
         expect(map.bearing).toBe(0);
     });
@@ -78,8 +78,10 @@ describe('Compass3D', () => {
 
     it('stops at the limits of the tilt', () => {
         button.dispatchEvent(pointer('pointerdown', 100, 100));
-        button.dispatchEvent(pointer('pointermove', 100, 500));
+        button.dispatchEvent(pointer('pointermove', 100, -300));
         expect(map.pitch).toBe(75);
+        button.dispatchEvent(pointer('pointermove', 100, 500));
+        expect(map.pitch).toBe(0);
     });
 
     it('faces north from above on a click', () => {
