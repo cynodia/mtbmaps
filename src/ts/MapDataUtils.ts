@@ -3,6 +3,8 @@ import type {LatLng} from './types';
 
 const EARTH_RADIUS_KM = 6371;
 const LINK_PATTERN = /\[(.*?)\]/gim;
+/** Sideways wobble smaller than this is treated as GPS noise when a track is measured. */
+const LENGTH_TOLERANCE_M = 2;
 
 export interface GpxData {
     coordinates: LatLng[];
@@ -10,7 +12,7 @@ export interface GpxData {
     altitudes: number[];
     /** Metres from the previous coordinate, one per coordinate. */
     distances: number[];
-    /** Kilometres. */
+    /** Kilometres, see measureLength. */
     length: number;
     bounds: L.LatLngBounds;
     /** Metres. */
@@ -55,6 +57,61 @@ export function calcCrow(lat1: number, lon1: number, lat2: number, lon2: number)
     return (EARTH_RADIUS_KM * c) * 1000;
 }
 
+/**
+ * The length of a track in metres, measured along the track with sideways wobble of less than
+ * LENGTH_TOLERANCE_M removed (Douglas-Peucker). Some recordings zig-zag a metre back and forth along
+ * the path; adding up every recorded step makes those up to 45 % too long, while a clean recording
+ * changes by about 1 %.
+ */
+export function measureLength(coordinates: LatLng[]): number {
+    if (coordinates.length < 2) {
+        return 0;
+    }
+    // Metres east and north of the first point: flat is accurate enough over the size of a trail
+    const origin = coordinates[0];
+    const metresPerDegree = toRadians(1) * EARTH_RADIUS_KM * 1000;
+    const eastScale = metresPerDegree * Math.cos(toRadians(origin.lat));
+    const xs = coordinates.map((c) => (c.lng - origin.lng) * eastScale);
+    const ys = coordinates.map((c) => (c.lat - origin.lat) * metresPerDegree);
+
+    const keep = new Array<boolean>(coordinates.length).fill(false);
+    keep[0] = true;
+    keep[coordinates.length - 1] = true;
+    const spans: Array<[number, number]> = [[0, coordinates.length - 1]];
+    for (let span = spans.pop(); span; span = spans.pop()) {
+        const [first, last] = span;
+        const dx = xs[last] - xs[first];
+        const dy = ys[last] - ys[first];
+        const chord = Math.hypot(dx, dy);
+        let farthest = -1;
+        let farthestDistance = LENGTH_TOLERANCE_M;
+        for (let i = first + 1; i < last; i++) {
+            // From the line through the two ends; from the point itself when they coincide (a loop)
+            const distance = chord === 0
+                ? Math.hypot(xs[i] - xs[first], ys[i] - ys[first])
+                : Math.abs(dy * (xs[i] - xs[first]) - dx * (ys[i] - ys[first])) / chord;
+            if (distance > farthestDistance) {
+                farthest = i;
+                farthestDistance = distance;
+            }
+        }
+        if (farthest !== -1) {
+            keep[farthest] = true;
+            spans.push([first, farthest], [farthest, last]);
+        }
+    }
+
+    let length = 0;
+    let previous = origin;
+    coordinates.forEach((coordinate, i) => {
+        if (keep[i]) {
+            length += calcCrow(previous.lat, previous.lng, coordinate.lat, coordinate.lng);
+            previous = coordinate;
+        }
+    });
+    return length;
+}
+
 export function createMarkerIcon(iconUrl: string, iconSize: L.PointTuple, iconAnchor: L.PointTuple): L.Icon {
     return L.icon({
         iconUrl,
@@ -73,7 +130,6 @@ export function parseGpxData(xml: string | XMLDocument): GpxData {
     let highest = null as number | null;
     let lastLat: number | null = null;
     let lastLng: number | null = null;
-    let length = 0;
 
     document.querySelectorAll('trkpt').forEach((trackPoint) => {
         const lat = parseFloat(trackPoint.getAttribute('lat')!);
@@ -85,7 +141,6 @@ export function parseGpxData(xml: string | XMLDocument): GpxData {
         coordinates.push({lat, lng});
         distances.push(distance);
         altitudes.push(altitude);
-        length += distance / 1000;
         bounds.extend(L.latLng(lat, lng));
 
         lastLat = lat;
@@ -103,7 +158,7 @@ export function parseGpxData(xml: string | XMLDocument): GpxData {
         coordinates,
         altitudes,
         distances,
-        length,
+        length: measureLength(coordinates) / 1000,
         bounds,
         heightDiff: lowest === null || highest === null ? 0 : highest - lowest
     };

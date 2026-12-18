@@ -130,6 +130,42 @@ describe('parseGpxData', () => {
         expect(data.length).toBeCloseTo(0.39, 6);
     });
 
+    it('does not count GPS wobble of a metre to the side as distance', () => {
+        // 200 m due north in 2 m steps, every other point 1 m east of the line
+        const lngStep = 1 / (111195 * Math.cos(58.5 * Math.PI / 180));
+        const points = Array.from({length: 101}, (_, i): [number, number] =>
+                [58.5 + i * 2 / 111195, 8.8 + (i % 2) * lngStep]);
+        const data = parseGpxData(gpx(points));
+
+        expect(data.length * 1000).toBeGreaterThan(199);
+        expect(data.length * 1000).toBeLessThan(203);
+        // The steps themselves are left as recorded
+        expect(data.distances.reduce((sum, d) => sum + d, 0)).toBeGreaterThan(215);
+    });
+
+    it('keeps real turns in the length', () => {
+        // 100 m north, then 100 m east, in 5 m steps
+        const lngStep = 5 / (111195 * Math.cos(58.5 * Math.PI / 180));
+        const north = Array.from({length: 21}, (_, i): [number, number] => [58.5 + i * 5 / 111195, 8.8]);
+        const east = Array.from({length: 20}, (_, i): [number, number] => [north[20][0], 8.8 + (i + 1) * lngStep]);
+
+        expect(parseGpxData(gpx([...north, ...east])).length * 1000).toBeCloseTo(200, 0);
+    });
+
+    it('measures a trail that returns to where it started', () => {
+        const out = Array.from({length: 21}, (_, i): [number, number] => [58.5 + i * 5 / 111195, 8.8]);
+        const back = out.slice(0, 20).reverse();
+
+        expect(parseGpxData(gpx([...out, ...back])).length * 1000).toBeCloseTo(200, 0);
+    });
+
+    it('does not make a noisy real recording longer than its smoothed line', () => {
+        const data = parseGpxData(readFileSync('data/trails/asbie/duppedalen_jordet.gpx', 'utf8'));
+
+        expect(data.length * 1000).toBeGreaterThan(420);
+        expect(data.length * 1000).toBeLessThan(460);
+    });
+
     it('reads a real GPX file', () => {
         const xml = readFileSync('data/trails/tungvekter/halvfire.gpx', 'utf8');
         const data = parseGpxData(xml);
