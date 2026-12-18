@@ -879,13 +879,37 @@ body.is-3d #lmap .leaflet-control-attribution {
     transition: visibility 0s linear var(--dur);
 }
 
-/* The compass is to the left of the map controls: their number differs between devices. */
+/* Shared by the compass and the messages above it */
+body {
+    --compass-bottom: var(--space-4);
+}
+
+/* The compass (rotate and tilt) is at the bottom centre of the map, within reach of a thumb. MapLibre has no such
+   position, so the corner it is added to is moved. It stays clear of the tour card and, on a phone, of the trail sheet. */
 #map3d .maplibregl-ctrl-top-right {
-    right: calc(var(--tap) + var(--space-3));
+    top: auto;
+    right: auto;
+    bottom: var(--compass-bottom);
+    left: 50%;
+    transform: translateX(-50%);
+    transition: bottom var(--dur) var(--ease), left var(--dur) var(--ease);
 }
 
 #map3d .maplibregl-ctrl-top-right .maplibregl-ctrl {
-    margin: 10px var(--space-2) 0 0; /* 10px: the top margin Leaflet gives its controls */
+    margin: 0;
+}
+
+body.has-route-card #map3d .maplibregl-ctrl-top-right {
+    bottom: calc(var(--route-card-height, 0px) + var(--space-4) + var(--space-2));
+}
+
+/* Messages appear above the compass. */
+body.is-3d .toast {
+    bottom: calc(var(--compass-bottom) + var(--tap) + var(--space-3));
+}
+
+body.is-3d.has-route-card .toast {
+    bottom: calc(var(--route-card-height, 0px) + var(--space-4) + var(--space-2) + var(--tap) + var(--space-3));
 }
 
 #map3d .maplibregl-ctrl-top-right .maplibregl-ctrl-group {
@@ -907,17 +931,29 @@ body.is-3d #lmap .leaflet-control-attribution {
 }
 
 @media screen and (min-width: 601px) {
-    #map3d .maplibregl-ctrl-top-right,
     #map3d .maplibregl-ctrl-bottom-right {
         transition: right var(--dur) var(--ease);
     }
 
+    /* The centre of the part of the map beside the trail panel */
     body.has-trail-panel #map3d .maplibregl-ctrl-top-right {
-        right: calc(var(--panel-width) + var(--tap) + var(--space-3));
+        left: calc((100% - var(--panel-width)) / 2);
     }
 
     body.has-trail-panel #map3d .maplibregl-ctrl-bottom-right {
         right: var(--panel-width);
+    }
+}
+
+@media screen and (max-width: 600px) {
+    /* Above the map sources, which fill the bottom edge of a narrow screen */
+    body {
+        --compass-bottom: var(--tap);
+    }
+
+    /* Above the trail sheet at its lower stop (60 % of the height) */
+    body.has-trail-panel #map3d .maplibregl-ctrl-top-right {
+        bottom: calc(60% + var(--space-3));
     }
 }
 
