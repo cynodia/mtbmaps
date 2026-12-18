@@ -175,8 +175,4 @@ export class Marker {
     getElement(): HTMLElement { return this.element; }
 }
 
-export class NavigationControl {
-    constructor(readonly options: object) {}
-}
-
 export function setWorkerUrl(): void {}

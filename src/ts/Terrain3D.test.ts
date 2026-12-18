@@ -1,6 +1,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import Terrain3D, {RESTORE_TIMEOUT, toLeafletZoom, toMapLibreZoom} from './Terrain3D';
-import {failImages, failNextMap, maps, Marker, NavigationControl, resetMapLibre, SCREEN} from '../test/fakeMapLibre';
+import Compass3D from './Compass3D';
+import {failImages, failNextMap, maps, Marker, resetMapLibre, SCREEN} from '../test/fakeMapLibre';
 import type {TrailLine} from './Terrain3DData';
 
 vi.mock('maplibre-gl', () => import('../test/fakeMapLibre'));
@@ -79,10 +80,9 @@ describe('show', () => {
         });
     });
 
-    it('has a compass that shows the tilt, without zoom buttons', async () => {
+    it('has its own compass and no zoom buttons', async () => {
         await terrain.show(ARENDAL, 14);
-        expect(maps[0].controls).toEqual([{control: expect.any(NavigationControl), position: 'top-right'}]);
-        expect((maps[0].controls[0].control as NavigationControl).options).toEqual({showZoom: false, visualizePitch: true});
+        expect(maps[0].controls).toEqual([{control: expect.any(Compass3D), position: 'top-right'}]);
     });
 
     it('uses the same map again, tilted and north up as the first time', async () => {

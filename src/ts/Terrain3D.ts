@@ -26,6 +26,7 @@ import {
     type ZoomRule
 } from './Terrain3DData';
 import {POSITION_ICON, type LocationMap, type LocationMove} from './LocationMap';
+import Compass3D from './Compass3D';
 import type {LatLng} from './types';
 
 export {toLeafletZoom, toMapLibreZoom};
@@ -479,11 +480,10 @@ export default class Terrain3D implements LocationMap {
             maxZoom: toMapLibreZoom(18),
             locale: {
                 'Map.Title': '3D-kart',
-                'NavigationControl.ResetBearing': 'Dra for å rotere kartet, klikk for å vende mot nord',
                 'AttributionControl.ToggleAttribution': 'Vis eller skjul kartkilder'
             }
         });
-        map.addControl(new mapLibre.NavigationControl({showZoom: false, visualizePitch: true}), 'top-right');
+        map.addControl(new Compass3D(), 'top-right');
         map.on('load', () => {
             this.ready = true;
             this.update();

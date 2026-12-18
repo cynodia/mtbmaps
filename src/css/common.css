@@ -921,6 +921,7 @@ body.is-3d.has-route-card .toast {
     width: var(--tap);
     height: var(--tap);
     border-radius: 50%;
+    touch-action: none; /* a drag on it turns the map and does not scroll the page */
 }
 
 /* Keyboard focus on the compass as on the map buttons beside it, instead of MapLibre's thin glow. */
