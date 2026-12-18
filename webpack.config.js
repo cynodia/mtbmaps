@@ -34,6 +34,8 @@ module.exports = {
         new webpack.DefinePlugin({
             BUILD_version: JSON.stringify(appVersion),
             BUILD_buildDate: JSON.stringify((new Date()).toISOString().substr(0, 19)),
+            // Read by MapLibre to find its worker; webpack would put this machine's path to the file there. new URL('a file', import.meta.url) still becomes an asset.
+            'import.meta.url': 'document.baseURI',
         }),
         new webpack.ProvidePlugin({
             $: ['jquery', '$'],
@@ -69,6 +71,11 @@ module.exports = {
                     'style-loader',
                     'css-loader',
                 ],
+            },
+            {
+                // MapLibre's new URL(...) calls build addresses at run time; they are not files for webpack to bundle.
+                test: /maplibre-gl\.mjs$/,
+                parser: { url: false },
             },
             {
                 // A module that Terrain3D starts as a worker by its address. Named .js, which every host serves as a script.
