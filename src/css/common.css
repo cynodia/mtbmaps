@@ -879,9 +879,10 @@ body.is-3d #lmap .leaflet-control-attribution {
     transition: visibility 0s linear var(--dur);
 }
 
-/* Shared by the compass and the messages above it */
+/* Shared by the compass and the messages above it. Room below the compass to drag it down, and for the map sources,
+   which fill the bottom edge of a narrow screen. */
 body {
-    --compass-bottom: var(--space-4);
+    --compass-bottom: calc(2 * var(--tap));
 }
 
 /* The compass (rotate and tilt) is at the bottom centre of the map, within reach of a thumb. MapLibre has no such
@@ -947,11 +948,6 @@ body.is-3d.has-route-card .toast {
 }
 
 @media screen and (max-width: 600px) {
-    /* Above the map sources, which fill the bottom edge of a narrow screen */
-    body {
-        --compass-bottom: var(--tap);
-    }
-
     /* Above the trail sheet at its lower stop (60 % of the height) */
     body.has-trail-panel #map3d .maplibregl-ctrl-top-right {
         bottom: calc(60% + var(--space-3));
