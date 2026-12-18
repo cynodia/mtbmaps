@@ -2,6 +2,8 @@
 # Build, serve dist/ and capture headless-Chrome screenshots.
 # Usage: bash scripts/ui-check.sh [outdir]   (default .cache/ui-check)
 # Exits non-zero if the build fails or any page logs a console error / uncaught exception.
+# The two 3D shots (desktop-3d, phone-3d) draw WebGL in software (SwiftShader) and are taken once the map is idle,
+# by scripts/ui-check-3d.mjs; a shot that is not idle within 90s fails.
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -60,6 +62,22 @@ shoot() { # name url width height
     echo "FAIL $name: Chrome exited with status $rc" >&2
     FAILED=1
   fi
+  check "$name"
+}
+
+shoot3d() { # name url width height
+  local name="$1" url="$2" w="$3" h="$4"
+  rm -rf "$PROFILE"/* 2>/dev/null
+  rm -f "$OUT/$name.png"
+  if ! node scripts/ui-check-3d.mjs "$url" "$w" "$h" "$OUT/$name.png" "$OUT/$name.log" "$PROFILE" 2>"$OUT/$name.err"; then
+    echo "FAIL $name: $(cat "$OUT/$name.err")" >&2
+    FAILED=1
+  fi
+  check "$name"
+}
+
+check() { # name: the screenshot is there and its log has no errors
+  local name="$1" log="$OUT/$1.log"
   if [ ! -s "$OUT/$name.png" ]; then
     echo "FAIL $name: no screenshot" >&2
     FAILED=1
@@ -82,6 +100,8 @@ for dev in "desktop 1400 900" "phone 390 844"; do
   shoot "$1-trail" "$BASE/?c=tungvekter#3" "$2" "$3"
   shoot "$1-print" "$BASE/?c=tungvekter&printRender=true" "$2" "$3"
 done
+shoot3d desktop-3d "$BASE/?c=tungvekter&view=3d" 1400 900
+shoot3d phone-3d "$BASE/?c=tungvekter&view=3d" 390 844
 
 if [ "$FAILED" -ne 0 ]; then
   echo "ui-check: FAILED (output in $OUT)" >&2
