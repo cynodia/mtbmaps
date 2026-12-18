@@ -5,7 +5,8 @@ import mmConfigurations from "./Config";
 import L from 'leaflet';
 import leafletImage from "leaflet-image";
 import BottomSheet from "./BottomSheet";
-import Terrain3D from "./Terrain3D";
+import Terrain3D, {type AreaMarker, type PoiMarker} from "./Terrain3D";
+import {CAMERA_MARGIN, cameraPadding, trailLines, type Padding} from "./Terrain3DData";
 import mobile from 'is-mobile';
 import {createMarkerIcon} from './MapDataUtils';
 import type {AreaConfig, LevelColors, TrailLevel} from './types';
@@ -18,6 +19,8 @@ interface FullscreenElement extends HTMLElement {
 }
 
 const LOADING_3D = "Laster 3D-kart…";
+/** Heights of the bottom sheet of the trail panel on a phone, as fractions of the screen. */
+const SHEET_SNAPS = [0.6, 1];
 
 export default class MtbMapApplication {
     private config: AreaConfig | null;
@@ -44,6 +47,8 @@ export default class MtbMapApplication {
     private readonly startIn3d: boolean;
     private readonly terrain: Terrain3D;
     private terrainActive: boolean;
+    /** A trail has loaded since the trails were last given to the 3D map. */
+    private terrainTrailsChanged: boolean;
 
     /* Set by initMap() */
     lMap!: L.Map;
@@ -104,8 +109,12 @@ export default class MtbMapApplication {
 
         this.sheet = null;
         this.startIn3d = startIn3d;
-        this.terrain = new Terrain3D($('#map3d')[0]);
+        this.terrain = new Terrain3D($('#map3d')[0], {
+            onTrailClick: (id) => this.openTrail(id),
+            onAreaClick: (key) => this.setConfiguration(key)
+        });
         this.terrainActive = false;
+        this.terrainTrailsChanged = true;
         this.updateStaticText();
         $('#closetrailinfo').click(this.closeTrailInfo.bind(this));
         $('#trail3dBtn').click(this.showTrail3d.bind(this));
@@ -195,6 +204,7 @@ export default class MtbMapApplication {
         }
         $(document.body).removeClass('has-trail-panel');
         window.location.hash = "";
+        this.terrain.selectTrail(null);
     }
 
     /**
@@ -212,7 +222,7 @@ export default class MtbMapApplication {
             if(!this.sheet) {
                 this.sheet = new BottomSheet(panel[0], {
                     handle: panel.find('.sheet-handle')[0],
-                    snapPoints: [0.6, 1],
+                    snapPoints: SHEET_SNAPS,
                     onSnap: (index) => {
                         if(index < 0) {
                             this.closeTrailInfo();
@@ -513,6 +523,10 @@ export default class MtbMapApplication {
                         trail.renderToMap(this.trackLayer, this.markerLayer, this.onMapElemClicked.bind(this));
                         this.mainBounds[config].extend(trail.getBounds().getNorthEast());
                         this.mainBounds[config].extend(trail.getBounds().getSouthWest());
+                        this.terrainTrailsChanged = true;
+                        if(this.terrainActive) {
+                            this.giveTerrainTrails();
+                        }
                     }, () => {
                     }).finally(() => {
                         trailsToLoad--;
@@ -641,13 +655,16 @@ export default class MtbMapApplication {
     }
 
     resetMainMap(): void {
-        this.flyToBounds(this.homeBounds());
+        this.flyToBounds(this.homeBounds(), 0); // an area fills the map, as in 2D
     }
 
-    /** Moves the map that is shown, 2D or 3D. */
-    private flyToBounds(bounds: L.LatLngBounds): void {
+    /** Moves the map that is shown, 2D or 3D; in 3D with a margin in pixels around the bounds. */
+    private flyToBounds(bounds: L.LatLngBounds, margin = CAMERA_MARGIN): void {
         if(this.terrainActive) {
-            this.showTerrainAt(bounds.getCenter(), this.lMap.getBoundsZoom(bounds));
+            const box = {south: bounds.getSouth(), west: bounds.getWest(), north: bounds.getNorth(), east: bounds.getEast()};
+            if(!this.terrain.flyToBounds(box, this.terrainPadding(margin))) {
+                this.showTerrainAt(bounds.getCenter(), this.lMap.getBoundsZoom(bounds)); // still loading
+            }
         } else {
             this.lMap.flyToBounds(bounds);
         }
@@ -664,6 +681,11 @@ export default class MtbMapApplication {
     /** Covers the 2D map with the 3D map of the same place. */
     private showTerrain(): void {
         this.setTerrainActive(true);
+        this.giveTerrainTrails();
+        this.terrain.setMarkers(...this.terrainMarkers());
+        this.terrain.setOverlay('satellite', this.satelliteActive);
+        this.terrain.setOverlay('heatmap', this.heatmapActive);
+        this.terrain.selectTrail(this.selectedTrailId());
         if(!this.terrain.getView()) {
             this.showInfo(LOADING_3D, 60);
         }
@@ -702,6 +724,50 @@ export default class MtbMapApplication {
         this.terrainActive = active;
         this.terrainButton?.classList.toggle('is-active', active);
         this.terrainButton?.setAttribute('aria-pressed', String(active));
+        // The menu is made in setUpUI, and 3D can only be switched on after that.
+        if(this.heatmapButton && !Terrain3D.supportsOverlay('heatmap')) {
+            this.heatmapButton.prop('disabled', active);
+            this.heatmapButton.attr('title', active ? 'Ikke tilgjengelig i 3D' : null);
+        }
+    }
+
+    /** The trails that have loaded, to the 3D map; once for each change. */
+    private giveTerrainTrails(): void {
+        if(this.terrainTrailsChanged) {
+            this.terrainTrailsChanged = false;
+            this.terrain.setTrails(trailLines(this.trails));
+        }
+    }
+
+    /** The stars of the areas and their points of interest, as 2D has them. */
+    private terrainMarkers(): [AreaMarker[], PoiMarker[]] {
+        const areas: AreaMarker[] = [];
+        const pois: PoiMarker[] = [];
+        for(const key of Object.keys(mmConfigurations)) {
+            const cfg = mmConfigurations[key];
+            areas.push({key, title: cfg.title, trailCount: cfg.trails.length, position: cfg.main.center});
+            pois.push(...Object.values(cfg.markers).map(({title, icon, position}) => ({title, icon, position})));
+        }
+        return [areas, pois];
+    }
+
+    /** The id of the trail in the panel; null without one, or for a track that the user uploaded, which 3D does not show. */
+    private selectedTrailId(): number | null {
+        const trail = this.currDetailTrail;
+        return trail && this.trails[trail.getId()] === trail ? trail.getId() : null;
+    }
+
+    /** The part of the 3D map that the trail panel covers, and a margin. */
+    private terrainPadding(margin = CAMERA_MARGIN): Padding {
+        const map = $('#map3d')[0];
+        return cameraPadding({
+            width: map.clientWidth,
+            height: map.clientHeight,
+            panelOpen: document.body.classList.contains('has-trail-panel'),
+            phone: window.matchMedia('(max-width: 600px)').matches,
+            panelWidth: parseFloat(getComputedStyle(document.body).getPropertyValue('--panel-width')) || 0,
+            sheetFraction: SHEET_SNAPS[0]
+        }, margin);
     }
 
     /** Another message may have replaced "loading" meanwhile; that one stays. */
@@ -1007,8 +1073,9 @@ export default class MtbMapApplication {
                         const t = this.trails[id];
                         entry.on('click', () => {
                             this.closeTrailMenu();
-                            this.flyToIfValid(t.getBounds());
+                            // The panel first: the 3D camera keeps the trail clear of it.
                             this.onMapElemClicked(t);
+                            this.flyToIfValid(t.getBounds());
                         });
                         this.trailBody.append(entry);
                         id++;
@@ -1140,6 +1207,7 @@ export default class MtbMapApplication {
             this.satelliteLayer.addTo(this.lMap);
         }
         this.satelliteActive = !this.satelliteActive;
+        this.terrain.setOverlay('satellite', this.satelliteActive);
         this.setSwitch(this.satelliteButton, this.satelliteActive);
         if(localStorage) {
             localStorage['mtbmaps.settings.showSatellite'] = this.satelliteActive;
@@ -1154,6 +1222,7 @@ export default class MtbMapApplication {
             this.heatmapLayer.bringToFront();
         }
         this.heatmapActive = !this.heatmapActive;
+        this.terrain.setOverlay('heatmap', this.heatmapActive);
         this.setSwitch(this.heatmapButton, this.heatmapActive);
         if(localStorage) {
             localStorage['mtbmaps.settings.showHeatmap'] = this.heatmapActive;
@@ -1316,6 +1385,8 @@ export default class MtbMapApplication {
 
         $("#trailcontent").scrollTop(0);
         this.openTrailPanel();
+
+        this.terrain.selectTrail(this.selectedTrailId(), this.terrainActive ? this.terrainPadding() : undefined);
 
         if(!trail.getBounds().isValid()) {
             this.showInfo("Kunne ikke laste stien i kartet. Last siden på nytt for å prøve igjen.", 6);

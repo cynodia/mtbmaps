@@ -1156,6 +1156,134 @@ describe('the 3D map', () => {
         expect(isOn()).toEqual(OFF);
         expect(centre().lat).toBeCloseTo(58.45, 6);
     });
+
+    describe('with the trails', () => {
+        type Data = {features: {id: number; properties: {color: string}}[]};
+        /** Switches 3D on and lets its style load. */
+        const on3d = async () => {
+            await click();
+            maps3d[0].load();
+            await settle();
+            return maps3d[0];
+        };
+        const drawn = () => (maps3d[0].data.trails as Data).features.map((f) => [f.id, f.properties.color]);
+        const highlighted = () => maps3d[0].filters['trail-selected'];
+        const last = <T>(list: T[]) => list[list.length - 1];
+        const hitTrail = (id: number) => {
+            maps3d[0].hits = [{layer: {id: 'trails'}, properties: {id, clickable: true}}];
+            maps3d[0].fire('click', {x: 500, y: 500});
+        };
+
+        it('draws the trails that loaded, of every area, in the colours of 2D', async () => {
+            await start();
+            await on3d();
+            // Borte (5) has no GPX file.
+            expect(drawn()).toEqual([[0, 'gray'], [1, '#66f'], [2, 'gray'], [3, '#f00'], [4, '#090']]);
+        });
+
+        it('gives the stars of the areas and the points of interest', async () => {
+            await start();
+            const map = await on3d();
+            map.zoomTo(12);
+            expect(map.markers.map((m) => m.element.textContent)).toEqual(['Nordmarka4 stier', 'Sørmarka1 stier', 'Ødemarka1 stier']);
+            map.zoomTo(14);
+            expect(map.markers.map((m) => m.element.title)).toContain('Parkering');
+        });
+
+        it('opens the trail that is clicked as 2D does, highlights it, and clears that when the panel closes', async () => {
+            await start();
+            await on3d();
+            hitTrail(3);
+            expect($id('trailinfoheader').textContent).toBe('Andre');
+            expect(window.location.hash).toBe('#3');
+            expect(isOpen('trailwindow')).toBe(true);
+            expect(highlighted()).toEqual(['==', ['get', 'id'], 3]);
+            $id('closetrailinfo').click();
+            expect(isOpen('trailwindow')).toBe(false);
+            expect(highlighted()).toEqual(['==', ['get', 'id'], -1]);
+        });
+
+        it('opens an area when its star is clicked', async () => {
+            await start(null);
+            const map = await on3d();
+            map.zoomTo(10);
+            map.markers.find((m) => m.element.textContent?.startsWith('Sørmarka'))!.element.click();
+            expect(document.title).toBe('Sør-kart');
+            expect(last(map.moves)).toBe('fly');
+            expect(map.camera.center.lat).toBeCloseTo(58.4, 1);
+            // As in 2D, the area fills the map.
+            expect(last(map.fits).options.padding).toEqual({top: 0, right: 0, bottom: 0, left: 0});
+        });
+
+        it('flies to a trail picked in the trail list, clear of the side panel', async () => {
+            // common.css is not loaded here.
+            document.body.style.setProperty('--panel-width', '440px');
+            await start();
+            const map = await on3d();
+            control('Stier').click();
+            row(TRAIL_MENU, 'Andre').click();
+            const fit = last(map.fits);
+            expect(fit.bounds).toEqual([[8.79, 58.49], [8.792, 58.492]]);
+            expect(document.body.classList.contains('has-trail-panel')).toBe(true);
+            expect(fit.options.padding).toMatchObject({right: 440 + 56});
+            expect(highlighted()).toEqual(['==', ['get', 'id'], 3]);
+        });
+
+        it('keeps the trail clear of the bottom sheet on a phone', async () => {
+            usePhone();
+            await start();
+            const map = await on3d();
+            control('Stier').click();
+            row(TRAIL_MENU, 'Andre').click();
+            expect(last(map.fits).options.padding).toMatchObject({right: 56});
+            expect((last(map.fits).options.padding as {bottom: number}).bottom).toBeGreaterThan(56);
+        });
+
+        it('keeps the selected trail from 2D to 3D and back', async () => {
+            await start();
+            app.openTrail(1);
+            await on3d();
+            expect(highlighted()).toEqual(['==', ['get', 'id'], 1]);
+            await click();
+            expect(window.location.hash).toBe('#1');
+            expect(isOpen('trailwindow')).toBe(true);
+            await click();
+            expect(highlighted()).toEqual(['==', ['get', 'id'], 1]);
+        });
+
+        it('does not highlight a track the user uploaded, which it does not draw', async () => {
+            await start();
+            app.parseUserGPX('Min tur', FILES['tour2.gpx']);
+            lines('#000000')[0].fire('click');
+            expect($id('trailinfoheader').textContent).toBe('Min tur');
+            await on3d();
+            expect(highlighted()).toEqual(['==', ['get', 'id'], -1]);
+            expect(drawn()).toHaveLength(5);
+        });
+
+        it('shows the satellite map, and gives the 2D map the same choice back', async () => {
+            await start();
+            const map = await on3d();
+            row(AREA_MENU, 'Satellittkart').click();
+            expect(map.visibility).toEqual({satellite: 'visible', topo: 'none'});
+            await click();
+            expect(tiles()).toEqual(['server.arcgisonline.com']);
+            await click();
+            row(AREA_MENU, 'Satellittkart').click();
+            expect(map.visibility).toEqual({satellite: 'none', topo: 'visible'});
+        });
+
+        it('disables the heatmap switch in 3D, where the heatmap cannot be shown', async () => {
+            await start();
+            const heatmap = () => row(AREA_MENU, 'Strava heatmap') as HTMLButtonElement;
+            await on3d();
+            expect(heatmap().disabled).toBe(true);
+            expect(heatmap().title).toBe('Ikke tilgjengelig i 3D');
+            await click();
+            expect(heatmap().disabled).toBe(false);
+            expect(heatmap().hasAttribute('title')).toBe(false);
+        });
+    });
 });
 
 describe('parseUserGPX', () => {

@@ -907,3 +907,56 @@ body.is-3d #lmap .leaflet-control-attribution {
         right: var(--panel-width);
     }
 }
+
+/* Markers of the 3D map: they look like the markers and tooltips of the 2D map (leaflet.css). */
+.map3d-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.map3d-area img {
+    width: 30px;
+    height: 30px;
+}
+
+.map3d-poi {
+    width: 30px;
+    height: 30px;
+}
+
+/* The size, radius, shadow and font of .leaflet-tooltip, so that the names look as in 2D. */
+.map3d-label {
+    padding: 6px;
+    border: 1px solid var(--color-surface);
+    border-radius: 3px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    font-family: "Helvetica Neue", Arial, Helvetica, sans-serif;
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+.map3d-label--area {
+    margin-top: 6px;
+    font-size: 14px; /* .title-label */
+}
+
+.map3d-label--trail {
+    opacity: 0.7;
+}
+
+/* A switch for an overlay that the 3D map cannot show. */
+.menu-row:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.menu-row:disabled:hover {
+    background: transparent;
+}
